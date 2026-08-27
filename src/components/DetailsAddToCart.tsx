@@ -1,19 +1,48 @@
 "use client";
 
-import React, { useState } from "react";
+import React from "react";
 import { Plus, Minus } from "lucide-react";
 import styles from "./DetailsAddToCart.module.css";
+import { useCart } from "@/context/CartContext";
+import { getProductPrice } from "@/lib/portionHelper";
 
-export default function DetailsAddToCart() {
-  const [quantity, setQuantity] = useState(0);
+export default function DetailsAddToCart({ product }: { product?: any }) {
+  const { cartItems, addToCart, updateQuantity, removeFromCart } = useCart();
+
+  if (!product) return null;
+
+  const cartItem = cartItems.find((item) => item.id === product.id);
+  const quantity = cartItem ? cartItem.quantity : 0;
 
   const handleIncrement = () => {
-    setQuantity(quantity + 1);
+    if (quantity === 0) {
+      const realNumPrice = typeof product.numericPrice === "number" && product.numericPrice > 0
+        ? product.numericPrice
+        : getProductPrice(product);
+      const displayPriceStr = typeof product.price === "string" && product.price.startsWith("₹")
+        ? product.price
+        : `₹${realNumPrice}`;
+
+      addToCart({
+        id: product.id,
+        name: product.title,
+        subtitle: product.subtitle || "",
+        price: displayPriceStr,
+        numericPrice: realNumPrice,
+        image: product.thumbnail?.mediaUrl || (typeof product.thumbnail === "string" ? product.thumbnail : "/images/placeholder.png"),
+        size: product.selectedSize || "Standard",
+        color: "Default"
+      });
+    } else {
+      updateQuantity(product.id, "Standard", "Default", quantity + 1);
+    }
   };
 
   const handleDecrement = () => {
-    if (quantity > 0) {
-      setQuantity(quantity - 1);
+    if (quantity > 1) {
+      updateQuantity(product.id, "Standard", "Default", quantity - 1);
+    } else if (quantity === 1) {
+      removeFromCart(product.id, "Standard", "Default");
     }
   };
 

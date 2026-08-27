@@ -139,7 +139,7 @@ export default function ShippingAddressesPage() {
                   <label className={styles.inputLabel}>Name / Label</label>
                   <input
                     type="text"
-                    placeholder="e.g. Asha Royden (Home)"
+                    placeholder="e.g. Ramesh Kumar (Home)"
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     className={styles.textInput}
@@ -151,7 +151,7 @@ export default function ShippingAddressesPage() {
                   <label className={styles.inputLabel}>Street Address</label>
                   <input
                     type="text"
-                    placeholder="e.g. 124 Baker Street"
+                    placeholder="e.g. Door No 12, Main Road"
                     value={street}
                     onChange={(e) => setStreet(e.target.value)}
                     className={styles.textInput}
@@ -163,7 +163,7 @@ export default function ShippingAddressesPage() {
                   <label className={styles.inputLabel}>City & State / Postcode</label>
                   <input
                     type="text"
-                    placeholder="e.g. London, NW1 6XE"
+                    placeholder="e.g. Chennai, Tamil Nadu 600001"
                     value={cityState}
                     onChange={(e) => setCityState(e.target.value)}
                     className={styles.textInput}
@@ -175,7 +175,7 @@ export default function ShippingAddressesPage() {
                   <label className={styles.inputLabel}>Country</label>
                   <input
                     type="text"
-                    placeholder="e.g. UK"
+                    placeholder="e.g. India"
                     value={country}
                     onChange={(e) => setCountry(e.target.value)}
                     className={styles.textInput}

@@ -4,6 +4,7 @@ import React, { useEffect } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import { Home, ShoppingCart, Heart, User, LayoutGrid } from "lucide-react";
 import { useCart } from "@/context/CartContext";
+import { useWishlist } from "@/context/WishlistContext";
 import styles from "./BottomNav.module.css";
 
 // CONFIGURATION TOGGLE:
@@ -15,6 +16,7 @@ export default function BottomNav() {
   const router = useRouter();
   const pathname = usePathname();
   const { setSidebarOpen } = useCart();
+  const { setWishlistOpen } = useWishlist();
 
   useEffect(() => {
     if (FORCE_BOTTOM_NAV) {
@@ -99,14 +101,14 @@ export default function BottomNav() {
           <span className={styles.navText}>Cart</span>
         </button>
 
-        {/* Favorites Tab */}
+        {/* Wishlist Tab */}
         <button
           className={`${styles.navItem} ${activeTab === "favorites" ? styles.activeItem : styles.inactiveItem}`}
-          onClick={() => router.push("/products-v2")}
-          aria-label="Explore"
+          onClick={() => setWishlistOpen(true)}
+          aria-label="Wishlist"
         >
           <Heart size={18} strokeWidth={2.5} />
-          <span className={styles.navText}>Explore</span>
+          <span className={styles.navText}>Wishlist</span>
         </button>
 
         {/* Profile Tab */}

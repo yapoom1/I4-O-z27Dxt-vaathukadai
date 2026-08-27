@@ -1,0 +1,256 @@
+/* Hero.module.css */
+.heroContainer {
+  width: 100%;
+  background: linear-gradient(135deg, #E86024 0%, #D84E12 45%, #0A4234 100%);
+  border-radius: 24px;
+  padding: 28px 24px 32px 24px;
+  color: #ffffff;
+  box-shadow: 0 12px 40px rgba(232, 96, 36, 0.25);
+  margin-bottom: 24px;
+  position: relative;
+  overflow: hidden;
+}
+
+@media (min-width: 768px) {
+  .heroContainer {
+    padding: 36px 36px 40px 36px;
+    border-radius: 28px;
+  }
+}
+
+/* Header Info */
+.heroHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 24px;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.brandLogoGroup {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.logoCircle {
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  background-color: #faf7f2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.2);
+  border: 2px solid #ffffff;
+  flex-shrink: 0;
+}
+
+.logoImage {
+  object-fit: contain;
+}
+
+.brandText {
+  display: flex;
+  flex-direction: column;
+}
+
+.brandName {
+  font-size: 22px;
+  font-weight: 900;
+  color: #ffffff;
+  letter-spacing: -0.5px;
+  line-height: 1.1;
+}
+
+.brandTagline {
+  font-size: 12px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.9);
+  margin-top: 2px;
+}
+
+/* Search Dual Bar */
+.searchBarRow {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 28px;
+  flex-direction: column;
+}
+
+@media (min-width: 768px) {
+  .searchBarRow {
+    flex-direction: row;
+  }
+}
+
+.locationBox {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 18px;
+  background: #ffffff;
+  color: var(--text-primary);
+  border-radius: 16px;
+  font-size: 13px;
+  font-weight: 700;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.1);
+  min-width: 210px;
+}
+
+.locationIcon {
+  color: #E86024;
+  flex-shrink: 0;
+}
+
+.searchBox {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 18px;
+  background: #ffffff;
+  border-radius: 16px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.1);
+}
+
+.searchIcon {
+  color: #8e8e93;
+  flex-shrink: 0;
+}
+
+.searchInput {
+  width: 100%;
+  border: none;
+  outline: none;
+  background: transparent;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text-primary);
+}
+
+.searchInput::placeholder {
+  color: #8e8e93;
+}
+
+.clearSearchBtn {
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  padding: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  border-radius: 50%;
+  transition: background-color 0.15s ease;
+}
+
+.clearSearchBtn:hover {
+  background-color: rgba(0, 0, 0, 0.08);
+}
+
+/* Dual Feature Cards Grid */
+.cardsGrid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 16px;
+}
+
+@media (min-width: 640px) {
+  .cardsGrid {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.exploreCard {
+  background: #ffffff;
+  border-radius: 22px;
+  padding: 20px 22px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  color: var(--text-primary);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+  transition: transform 0.25s ease, box-shadow 0.25s ease;
+  position: relative;
+  overflow: hidden;
+  cursor: pointer;
+}
+
+.exploreCard:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.18);
+}
+
+.cardContent {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  z-index: 2;
+  max-width: 60%;
+}
+
+.cardTitle {
+  font-size: 16px;
+  font-weight: 900;
+  color: #111111;
+  line-height: 1.2;
+  margin-bottom: 4px;
+  text-transform: uppercase;
+  letter-spacing: -0.3px;
+}
+
+.cardSubtitle {
+  font-size: 11px;
+  font-weight: 500;
+  color: #666666;
+  margin-bottom: 12px;
+  line-height: 1.3;
+}
+
+.discountBadge {
+  font-size: 9px;
+  font-weight: 800;
+  padding: 3px 8px;
+  border-radius: 10px;
+  background-color: rgba(232, 96, 36, 0.12);
+  color: #E86024;
+  margin-bottom: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.exploreButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 800;
+  padding: 8px 16px;
+  border-radius: 20px;
+  background: var(--accent-orange-gradient);
+  color: #ffffff;
+  border: none;
+  box-shadow: 0 4px 12px rgba(232, 96, 36, 0.3);
+  transition: all 0.2s ease;
+}
+
+.exploreButton:hover {
+  transform: scale(1.04);
+}
+
+.cardImageWrapper {
+  position: relative;
+  width: 105px;
+  height: 105px;
+  flex-shrink: 0;
+  z-index: 1;
+}
+
+.cardImage {
+  object-fit: contain;
+  filter: drop-shadow(0 6px 12px rgba(0, 0, 0, 0.15));
+}

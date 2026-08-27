@@ -1,11 +1,14 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 import MobileContainer from "@/components/MobileContainer";
 import BottomNav from "@/components/BottomNav";
 import { ChevronLeft, ShoppingBag } from "lucide-react";
+import { OrderDetails, mapApiOrderToDetails } from "@/lib/orderHelper";
+import { useQuery } from "@apollo/client/react";
+import { GET_MY_ORDERS } from "@/lib/queries";
 import styles from "./page.module.css";
 
 interface OrderItem {
@@ -26,70 +29,70 @@ interface OrderData {
   actionText: string;
 }
 
-const ORDERS: OrderData[] = [
-  {
-    id: "ORD-984310",
-    date: "July 10, 2026",
-    status: "In Transit",
-    total: "$23.00",
-    statusMessage: "Departed sorting facility, in transit to hub",
-    actionText: "Track Order",
-    items: [
-      {
-        name: "Home box honey",
-        price: "$15.00",
-        image: "/images/home_box_honey.png",
-        size: "500g",
-        quantity: 1,
-      },
-      {
-        name: "old tamarind",
-        price: "$8.00",
-        image: "/images/old_tamarind.png",
-        size: "500g",
-        quantity: 1,
-      },
-    ],
-  },
-  {
-    id: "ORD-982405",
-    date: "July 02, 2026",
-    status: "Delivered",
-    total: "$40.00",
-    actionText: "Write Review",
-    items: [
-      {
-        name: "Uppukandam beef",
-        price: "$40.00",
-        image: "/images/uppukandam_beef.png",
-        size: "250g",
-        quantity: 1,
-      },
-    ],
-  },
-  {
-    id: "ORD-979920",
-    date: "June 15, 2026",
-    status: "Cancelled",
-    total: "$6.00",
-    actionText: "Contact Support",
-    items: [
-      {
-        name: "seemai nellikai",
-        price: "$6.00",
-        image: "/images/seemai_nellikai.png",
-        size: "250g",
-        quantity: 1,
-      },
-    ],
-  },
-];
-
 export default function MyOrdersPage() {
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<"Active" | "Completed" | "Cancelled">("Active");
+  const [orders, setOrders] = useState<OrderData[]>([]);
 
-  const filteredOrders = ORDERS.filter((order) => {
+  const { data, loading, refetch } = useQuery<any>(GET_MY_ORDERS, {
+    errorPolicy: "ignore",
+    fetchPolicy: "network-only"
+  });
+
+  useEffect(() => {
+    let combined: OrderData[] = [];
+
+    // 1. Process real orders from backend DB via GraphQL
+    if (data?.myOrders && Array.isArray(data.myOrders) && data.myOrders.length > 0) {
+      const dbOrders = data.myOrders.map((apiO: any) => {
+        const details = mapApiOrderToDetails(apiO);
+        return {
+          id: details.id,
+          date: details.date,
+          status: details.status as any,
+          total: details.total,
+          statusMessage: details.status === "Delivered" 
+            ? "Delivered successfully" 
+            : details.status === "Cancelled" 
+            ? "Order cancelled" 
+            : "Order confirmed & local street delivery in progress",
+          actionText: "Track Order",
+          items: details.items
+        };
+      });
+      combined = [...dbOrders];
+    }
+
+    // 2. Merge with local storage orders
+    try {
+      const savedOrders: OrderDetails[] = JSON.parse(localStorage.getItem("placed_orders") || "[]");
+      if (savedOrders.length > 0) {
+        const localMapped: OrderData[] = savedOrders.map((o) => ({
+          id: o.id,
+          date: o.date,
+          status: o.status === "Delivered" ? "Delivered" : (o.status === "Cancelled" ? "Cancelled" : "In Transit"),
+          total: o.total,
+          statusMessage: o.status === "Cancelled" ? "Order cancelled" : "Order processing & local street delivery in progress",
+          actionText: "Track Order",
+          items: o.items
+        }));
+
+        // Deduplicate by ID
+        const existingIds = new Set(combined.map((o) => o.id));
+        for (const loc of localMapped) {
+          if (!existingIds.has(loc.id)) {
+            combined.push(loc);
+          }
+        }
+      }
+    } catch (e) {
+      console.error("Error reading stored orders", e);
+    }
+
+    setOrders(combined);
+  }, [data]);
+
+  const filteredOrders = orders.filter((order) => {
     if (activeTab === "Active") return order.status === "In Transit";
     if (activeTab === "Completed") return order.status === "Delivered";
     return order.status === "Cancelled";
@@ -170,6 +173,7 @@ export default function MyOrdersPage() {
                           width={50}
                           height={50}
                           className={styles.itemImage}
+                          unoptimized
                         />
                       </div>
                       <div className={styles.itemMeta}>

@@ -1,10 +1,13 @@
 import type { Metadata } from "next";
 import localFont from "next/font/local";
 import { CartProvider } from "@/context/CartContext";
+import { WishlistProvider } from "@/context/WishlistContext";
 import CartSidebar from "@/components/CartSidebar";
+import WishlistSidebar from "@/components/WishlistSidebar";
 import LoginModal from "@/components/LoginModal";
 import Footer from "@/components/Footer";
 import ThemeProvider from "@/components/ThemeProvider";
+import ApolloWrapper from "@/components/ApolloWrapper";
 import "./globals.css";
 
 const fellix = localFont({
@@ -54,8 +57,8 @@ const fellix = localFont({
 });
 
 export const metadata: Metadata = {
-  title: "Gubera Traditional Foods Storefront",
-  description: "Explore premium wild honey, sun-dried fish varieties, uppukandam meats, and organic sweeteners.",
+  title: "VaathuKadai - SDS The Taste of Tamilnadu",
+  description: "Authentic Tamil Nadu delicacies delivered fresh - Duck Fry, Duck Gravy, Nattukozhi, Kudal, Biryani, and Parotta.",
 };
 
 export default function RootLayout({
@@ -66,14 +69,20 @@ export default function RootLayout({
   return (
     <html lang="en" className={fellix.variable}>
       <body>
-        <CartProvider>
-          <ThemeProvider />
-          {children}
-          <CartSidebar />
-          <LoginModal />
-          <Footer />
-        </CartProvider>
+        <ApolloWrapper>
+          <WishlistProvider>
+            <CartProvider>
+              <ThemeProvider />
+              {children}
+              <CartSidebar />
+              <WishlistSidebar />
+              <LoginModal />
+              <Footer />
+            </CartProvider>
+          </WishlistProvider>
+        </ApolloWrapper>
       </body>
     </html>
   );
 }
+

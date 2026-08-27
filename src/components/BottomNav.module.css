@@ -55,9 +55,9 @@
 }
 
 .activeItem {
-  background-color: var(--foreground);
-  color: var(--background);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  background: var(--accent-gradient);
+  color: #ffffff;
+  box-shadow: 0 4px 14px rgba(10, 66, 52, 0.25);
 }
 
 @media (max-width: 480px) {
@@ -122,9 +122,9 @@
   }
 
   .activeItem {
-    background-color: var(--foreground);
-    color: var(--background);
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+    background: var(--accent-gradient);
+    color: #ffffff;
+    box-shadow: 0 4px 12px rgba(10, 66, 52, 0.2);
   }
 
   .navText {
@@ -191,9 +191,9 @@
 }
 
 .forceBottom .activeItem {
-  background-color: var(--foreground) !important;
-  color: var(--background) !important;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15) !important;
+  background: var(--accent-gradient) !important;
+  color: #ffffff !important;
+  box-shadow: 0 4px 14px rgba(10, 66, 52, 0.25) !important;
 }
 
 .forceBottom .navText {

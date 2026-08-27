@@ -28,14 +28,14 @@ const COUPONS_DATA: Coupon[] = [
     code: "FREESHIP",
     value: "FREE",
     title: "Free Standard Shipping",
-    description: "Free standard home delivery on orders exceeding total purchase values of $100.",
+    description: "Free standard home delivery on orders exceeding total purchase values of ₹500.",
     expiry: "Expires August 01, 2026",
   },
   {
-    code: "WELCOME5",
-    value: "$5",
+    code: "WELCOME50",
+    value: "₹50",
     title: "Welcome Coupon",
-    description: "Special sign-up gift of $5.00 off for first-time orders across Gubera collections.",
+    description: "Special sign-up gift of ₹50 off for first-time orders across traditional Tamil Nadu food collections.",
     expiry: "No Expiration Date",
   },
 ];
@@ -54,14 +54,15 @@ export default function CouponsPage() {
     }, 2000);
   };
 
-  const handleManualApply = (e: React.FormEvent) => {
+  const handleManualApply = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!manualCode.trim()) return;
-    if (applyCoupon(manualCode)) {
+    const success = await applyCoupon(manualCode);
+    if (success) {
       alert(`Success! Coupon ${manualCode.toUpperCase()} applied.`);
       setManualCode("");
     } else {
-      alert("Invalid code! Try 'SAVE10', 'WELCOME5', or 'FREESHIP'");
+      alert("Invalid code!");
     }
   };
 
@@ -164,7 +165,7 @@ export default function CouponsPage() {
                       </button>
 
                       <button
-                        onClick={() => isApplied ? removeCoupon() : applyCoupon(coupon.code)}
+                        onClick={async () => isApplied ? removeCoupon() : await applyCoupon(coupon.code)}
                         className={`${styles.applyBtn} ${isApplied ? styles.applyBtnActive : styles.applyBtnInactive}`}
                         type="button"
                       >

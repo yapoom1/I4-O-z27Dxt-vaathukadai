@@ -3,27 +3,37 @@
 import React, { useState } from "react";
 import MobileContainer from "@/components/MobileContainer";
 import ProductDetailsHeader from "@/components/ProductDetailsHeader";
-import ProductCard from "@/components/ProductCard";
+import ProductCard, { hasValidImage } from "@/components/ProductCard";
+import { matchesCategory, matchesSearch } from "@/components/ProductGrid";
 import BottomNav from "@/components/BottomNav";
-import { PRODUCTS } from "@/data/products";
+import { useQuery } from "@apollo/client/react";
+import { GET_PRODUCTS } from "@/lib/queries";
+import { Product } from "@/data/products";
+import { filterAndDeduplicateProducts } from "@/lib/productHelper";
 import { Search, SlidersHorizontal, X } from "lucide-react";
 import styles from "./page.module.css";
 
 const CATEGORIES = [
   { id: "all", name: "All", emoji: "🛍️" },
-  { id: "honey", name: "Honey", emoji: "🍯" },
-  { id: "dry-fish", name: "Dry Fish", emoji: "🐟" },
-  { id: "meat", name: "Dry Meat", emoji: "🥩" },
-  { id: "traditional", name: "Traditional", emoji: "🌿" },
+  { id: "live birds", name: "Live Birds", emoji: "🦆" },
+  { id: "eggs", name: "Eggs", emoji: "🥚" },
+  { id: "fresh meat", name: "Fresh Meat", emoji: "🥩" },
+  { id: "fry", name: "Fry", emoji: "🍳" },
+  { id: "gravy", name: "Gravy", emoji: "🍲" },
+  { id: "meals", name: "Meals", emoji: "🍱" },
+  { id: "briyani", name: "Briyani", emoji: "🍚" },
+  { id: "rice&noodles", name: "Rice & Noodles", emoji: "🍜" },
+  { id: "parotta", name: "Parotta", emoji: "🫓" },
+  { id: "breakfast", name: "Breakfast / Dinner", emoji: "🥞" },
 ];
 
 const SIZES = ["All", "100g", "250g", "500g", "1kg"];
 
 const PRICE_RANGES = [
   { id: "all", label: "All Prices" },
-  { id: "under-50", label: "Under $50" },
-  { id: "50-100", label: "$50 - $100" },
-  { id: "over-100", label: "Over $100" },
+  { id: "under-200", label: "Under ₹200" },
+  { id: "200-500", label: "₹200 - ₹500" },
+  { id: "over-500", label: "Over ₹500" },
 ];
 
 export default function ProductsV2Page() {
@@ -33,21 +43,24 @@ export default function ProductsV2Page() {
   const [selectedPriceRange, setSelectedPriceRange] = useState("all");
   const [showFilterPanel, setShowFilterPanel] = useState(true);
 
-  const filteredProducts = PRODUCTS.filter((product) => {
-    const matchesSearch = product.name.toLowerCase().includes(searchQuery.toLowerCase());
-    const matchesCategory = selectedCategory === "all" || product.category === selectedCategory;
-    const matchesSize = selectedSize === "All" || product.sizes.includes(selectedSize);
+  const { data, loading, error } = useQuery<any>(GET_PRODUCTS);
+  const products: Product[] = filterAndDeduplicateProducts(data?.products || []);
+
+  const filteredProducts = products.filter((product) => {
+    const isSearchMatch = matchesSearch(product, searchQuery);
+    const isCatMatch = matchesCategory(product, selectedCategory);
     
     let matchesPrice = true;
-    if (selectedPriceRange === "under-50") {
-      matchesPrice = product.numericPrice < 50;
-    } else if (selectedPriceRange === "50-100") {
-      matchesPrice = product.numericPrice >= 50 && product.numericPrice <= 100;
-    } else if (selectedPriceRange === "over-100") {
-      matchesPrice = product.numericPrice > 100;
+    const numPrice = Number(product.price) || 0;
+    if (selectedPriceRange === "under-200") {
+      matchesPrice = numPrice < 200;
+    } else if (selectedPriceRange === "200-500") {
+      matchesPrice = numPrice >= 200 && numPrice <= 500;
+    } else if (selectedPriceRange === "over-500") {
+      matchesPrice = numPrice > 500;
     }
 
-    return matchesSearch && matchesCategory && matchesSize && matchesPrice;
+    return isSearchMatch && isCatMatch && matchesPrice;
   });
 
   const resetFilters = () => {
@@ -155,7 +168,15 @@ export default function ProductsV2Page() {
         </div>
 
         {/* Dynamic products list grid */}
-        {filteredProducts.length > 0 ? (
+        {loading ? (
+          <div className={styles.emptyState}>
+            <p className={styles.emptyText}>Loading products...</p>
+          </div>
+        ) : error ? (
+          <div className={styles.emptyState}>
+            <p className={styles.emptyText}>Failed to load products.</p>
+          </div>
+        ) : filteredProducts.length > 0 ? (
           <div className={styles.grid}>
             {filteredProducts.map((product) => (
               <ProductCard key={product.id} product={product} />

@@ -3,8 +3,9 @@
 import React, { useState } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { X, Plus, Minus } from "lucide-react";
+import { X, Plus, Minus, MapPin, CheckCircle2 } from "lucide-react";
 import { useCart } from "@/context/CartContext";
+import AddAddressModal from "@/components/AddAddressModal";
 import styles from "./CartSidebar.module.css";
 
 export default function CartSidebar() {
@@ -19,7 +20,6 @@ export default function CartSidebar() {
     appliedCoupon,
     discountAmount,
     applyCoupon,
-    removeCoupon,
     addresses,
     selectedAddressId,
     selectAddress,
@@ -27,18 +27,20 @@ export default function CartSidebar() {
 
   const [promoCode, setPromoCode] = useState("");
   const [isSelectingAddress, setIsSelectingAddress] = useState(false);
+  const [isAddAddressOpen, setIsAddAddressOpen] = useState(false);
 
   const selectedAddress = addresses.find((a) => a.id === selectedAddressId) || addresses.find((a) => a.isDefault) || addresses[0];
 
-  const shippingCost = cartItems.length > 0 ? (appliedCoupon === "FREESHIP" ? 0 : 15.21) : 0;
+  const shippingCost = cartItems.length > 0 ? (appliedCoupon === "FREESHIP" ? 0 : 40) : 0;
   const totalAmount = Math.max(0, subtotal - discountAmount + shippingCost);
 
-  const handleApplyPromo = (e: React.FormEvent) => {
+  const handleApplyPromo = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (applyCoupon(promoCode)) {
+    const success = await applyCoupon(promoCode);
+    if (success) {
       alert(`Promo code ${promoCode.toUpperCase()} applied!`);
     } else {
-      alert("Invalid code! Try 'SAVE10', 'WELCOME5', or 'FREESHIP'");
+      alert("Invalid code!");
     }
   };
 
@@ -79,6 +81,7 @@ export default function CartSidebar() {
                         width={90}
                         height={100}
                         className={styles.itemImage}
+                        unoptimized
                       />
                       <button
                         onClick={() => removeFromCart(item.id, item.size, item.color)}
@@ -148,38 +151,47 @@ export default function CartSidebar() {
                 </button>
               </div>
 
-              {/* Shipping Address Section */}
+              {/* Shipping Address Section (Swiggy Style) */}
               <div className={styles.addressSection}>
                 <div className={styles.sectionHeader}>
-                  <h4 className={styles.sectionTitle}>Shipping Address</h4>
-                  {addresses.length > 0 && (
+                  <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
+                    <MapPin size={18} color="#e63946" />
+                    <h4 className={styles.sectionTitle}>Delivery Address</h4>
+                  </div>
+                  <div style={{ display: "flex", gap: "8px" }}>
                     <button
                       type="button"
-                      className={styles.changeAddressBtn}
-                      onClick={() => setIsSelectingAddress(!isSelectingAddress)}
+                      className={styles.addAddressLink}
+                      onClick={() => setIsAddAddressOpen(true)}
+                      style={{ background: "#fce8e9", color: "#e63946", padding: "4px 10px", borderRadius: "8px", border: "none", fontSize: "12px", fontWeight: 600, cursor: "pointer" }}
                     >
-                      {isSelectingAddress ? "Cancel" : "Change"}
+                      + Add New
                     </button>
-                  )}
+                    {addresses.length > 0 && (
+                      <button
+                        type="button"
+                        className={styles.changeAddressBtn}
+                        onClick={() => setIsSelectingAddress(!isSelectingAddress)}
+                      >
+                        {isSelectingAddress ? "Cancel" : "Change"}
+                      </button>
+                    )}
+                  </div>
                 </div>
 
                 {addresses.length === 0 ? (
                   <div className={styles.noAddressBox}>
-                    <p className={styles.noAddressText}>No shipping addresses saved.</p>
+                    <p className={styles.noAddressText}>No delivery address saved yet.</p>
                     <button
                       type="button"
                       className={styles.addAddressLink}
-                      onClick={() => {
-                        setSidebarOpen(false);
-                        router.push("/addresses");
-                      }}
+                      onClick={() => setIsAddAddressOpen(true)}
                     >
-                      Add Address
+                      + Add New Address
                     </button>
                   </div>
                 ) : (
                   <>
-                    {/* Always show selected address card first */}
                     {selectedAddress && (
                       <div className={styles.selectedAddressCard}>
                         <div className={styles.selectedHeader}>
@@ -190,48 +202,33 @@ export default function CartSidebar() {
                         </div>
                         <p className={styles.selectedStreet}>{selectedAddress.street}</p>
                         <p className={styles.selectedCity}>{selectedAddress.cityState}</p>
+                        <p className={styles.selectedPhone} style={{ fontSize: "12px", color: "#666", marginTop: "4px" }}>Phone: {selectedAddress.phone}</p>
                       </div>
                     )}
 
-                    {/* Show other addresses list and inline manage button when selecting */}
                     {isSelectingAddress && (
                       <div className={styles.otherAddressesSection}>
-                        <span className={styles.otherAddressesTitle}>Choose another address:</span>
-                        {addresses.filter((addr) => addr.id !== selectedAddress?.id).length === 0 ? (
-                          <p className={styles.noOtherText}>No other addresses saved.</p>
-                        ) : (
-                          <div className={styles.addressSelectorList}>
-                            {addresses
-                              .filter((addr) => addr.id !== selectedAddress?.id)
-                              .map((addr) => (
-                                <div
-                                  key={addr.id}
-                                  className={styles.selectorCard}
-                                  onClick={() => {
-                                    selectAddress(addr.id);
-                                    setIsSelectingAddress(false);
-                                  }}
-                                >
-                                  <div className={styles.selectorHeader}>
-                                    <span className={styles.selectorName}>{addr.name}</span>
-                                    {addr.isDefault && <span className={styles.miniBadge}>Default</span>}
-                                  </div>
-                                  <p className={styles.selectorStreet}>{addr.street}</p>
-                                  <p className={styles.selectorCity}>{addr.cityState}</p>
-                                </div>
-                              ))}
-                          </div>
-                        )}
-                        <button
-                          type="button"
-                          className={styles.manageAddressBtnInline}
-                          onClick={() => {
-                            setSidebarOpen(false);
-                            router.push("/addresses");
-                          }}
-                        >
-                          Manage Addresses
-                        </button>
+                        <span className={styles.otherAddressesTitle}>Select Delivery Address:</span>
+                        <div className={styles.addressSelectorList}>
+                          {addresses.map((addr) => (
+                            <div
+                              key={addr.id}
+                              className={`${styles.selectorCard}`}
+                              onClick={() => {
+                                selectAddress(addr.id);
+                                setIsSelectingAddress(false);
+                              }}
+                              style={{ cursor: "pointer", border: addr.id === selectedAddress?.id ? "2px solid #e63946" : "1px solid #eee", padding: "12px", borderRadius: "12px", marginBottom: "8px", background: addr.id === selectedAddress?.id ? "#fff5f5" : "#fff" }}
+                            >
+                              <div className={styles.selectorHeader} style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                                <span className={styles.selectorName} style={{ fontWeight: 600 }}>{addr.name}</span>
+                                {addr.id === selectedAddress?.id && <CheckCircle2 size={16} color="#e63946" />}
+                              </div>
+                              <p className={styles.selectorStreet} style={{ fontSize: "12px", color: "#555", marginTop: "2px" }}>{addr.street}</p>
+                              <p className={styles.selectorCity} style={{ fontSize: "12px", color: "#777" }}>{addr.cityState}</p>
+                            </div>
+                          ))}
+                        </div>
                       </div>
                     )}
                   </>
@@ -239,31 +236,39 @@ export default function CartSidebar() {
               </div>
 
               {/* Breakdown pricing list */}
-              <div className={styles.pricingSummary}>
+              <div className={styles.pricingSummary} style={{ marginTop: "14px" }}>
                  <div className={styles.summaryRow}>
-                   <span>Sub total:</span>
-                   <span>${subtotal.toFixed(2)}</span>
+                   <span>Item Subtotal:</span>
+                   <span>₹{subtotal.toFixed(2)}</span>
                  </div>
                  {appliedCoupon && (
                    <div className={styles.summaryRow}>
                      <span>Discount ({appliedCoupon}):</span>
-                     <span>-${discountAmount.toFixed(2)}</span>
+                     <span>-₹{discountAmount.toFixed(2)}</span>
                    </div>
                  )}
                 <div className={styles.summaryRow}>
-                  <span>Shipping:</span>
-                  <span>${shippingCost.toFixed(2)}</span>
+                  <span>Delivery Fee:</span>
+                  <span>₹{shippingCost.toFixed(2)}</span>
                 </div>
                 <div className={`${styles.summaryRow} ${styles.totalRow}`}>
-                  <span>Total:</span>
-                  <span>${totalAmount.toFixed(2)}</span>
+                  <span>Total Amount to Pay:</span>
+                  <span>₹{totalAmount.toFixed(2)}</span>
                 </div>
               </div>
 
               {/* Checkout Button */}
-              <div className={styles.checkoutAction}>
-                <button className={styles.checkoutBtn} type="button">
-                  Proceed to checkout
+              <div className={styles.checkoutAction} style={{ marginTop: "16px" }}>
+                <button 
+                  className={styles.checkoutBtn} 
+                  type="button" 
+                  onClick={() => {
+                    setSidebarOpen(false);
+                    router.push("/checkout");
+                  }}
+                  style={{ padding: "15px", borderRadius: "16px", fontSize: "15px", fontWeight: 800, backgroundColor: "#E86024" }}
+                >
+                  Proceed to Checkout • ₹{totalAmount.toFixed(2)} →
                 </button>
               </div>
             </>

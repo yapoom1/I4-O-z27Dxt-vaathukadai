@@ -1,39 +1,53 @@
+"use client";
+
+import React, { useState } from "react";
 import MobileContainer from "@/components/MobileContainer";
 import Header from "@/components/Header";
-import Title from "@/components/Title";
-import SearchBar from "@/components/SearchBar";
-import Banner from "@/components/Banner";
+import Hero from "@/components/Hero";
 import CategorySlider from "@/components/CategorySlider";
 import ProductGrid from "@/components/ProductGrid";
 import BottomNav from "@/components/BottomNav";
 import styles from "./page.module.css";
 
 export default function Home() {
+  const [searchQuery, setSearchQuery] = useState("");
+  const [selectedCategory, setSelectedCategory] = useState("all");
+
+  const handleSelectCategory = (id: string, name: string) => {
+    setSelectedCategory((prev) => (prev === id || prev === name ? "all" : name));
+    setSearchQuery("");
+  };
+
+  const handleSearchChange = (val: string) => {
+    setSearchQuery(val);
+  };
+
   return (
     <MobileContainer>
-      <Header />
+      <Header searchQuery={searchQuery} onSearchChange={handleSearchChange} />
       <main className={styles.mainContent}>
-        {/* Top Split Section for Desktop, normal flow for Mobile/Tablet */}
-        <div className={styles.topSection}>
-          <div className={styles.heroLeft}>
-            <Title />
-            <SearchBar />
-            <div className={styles.desktopCategories}>
-              <CategorySlider />
-            </div>
-          </div>
-          <div className={styles.heroRight}>
-            <Banner />
-          </div>
-        </div>
+        {/* Hero Banner Section */}
+        <Hero 
+          searchQuery={searchQuery}
+          onSearchChange={handleSearchChange}
+          onSelectCategory={handleSelectCategory}
+        />
         
-        {/* Horizontal Category Slider for Mobile/Tablet flow */}
-        <div className={styles.mobileCategories}>
-          <CategorySlider />
+        {/* Swiggy "Order our best food options" Category Carousel */}
+        <div className={styles.categorySliderWrapper}>
+          <CategorySlider 
+            selectedCategory={selectedCategory}
+            onSelectCategory={handleSelectCategory}
+          />
         </div>
 
-        {/* Responsive Product Grid */}
-        <ProductGrid />
+        {/* Product Grid Section */}
+        <div id="product-grid-section">
+          <ProductGrid 
+            searchQuery={searchQuery}
+            selectedCategory={selectedCategory}
+          />
+        </div>
       </main>
       <BottomNav />
     </MobileContainer>

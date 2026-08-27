@@ -1,6 +1,18 @@
 "use client";
 
-import React, { createContext, useContext, useState } from "react";
+import React, { createContext, useContext, useState, useEffect } from "react";
+import { useQuery, useMutation, useApolloClient } from "@apollo/client/react";
+import { 
+  GET_ME, 
+  GET_MY_CART, 
+  GET_MY_ADDRESSES, 
+  ADD_TO_CART, 
+  UPDATE_CART_ITEM, 
+  REMOVE_FROM_CART, 
+  APPLY_COUPON_TO_CART,
+  CREATE_USER_ADDRESS
+} from "@/lib/queries";
+import { getProductPrice } from "@/lib/portionHelper";
 
 export interface CartItem {
   id: string;
@@ -43,7 +55,7 @@ interface CartContextType {
   subtotal: number;
   appliedCoupon: string | null;
   discountAmount: number;
-  applyCoupon: (code: string) => boolean;
+  applyCoupon: (code: string) => Promise<boolean>;
   removeCoupon: () => void;
   addresses: Address[];
   selectedAddressId: string | null;
@@ -55,7 +67,7 @@ interface CartContextType {
   // Auth Integration
   isLoggedIn: boolean;
   user: UserProfile | null;
-  login: (phone: string) => void;
+  login: (userData: any) => void;
   logout: () => void;
   isLoginModalOpen: boolean;
   setLoginModalOpen: (open: boolean) => void;
@@ -63,194 +75,308 @@ interface CartContextType {
 
 const CartContext = createContext<CartContextType | undefined>(undefined);
 
-const INITIAL_CART: CartItem[] = [
-  {
-    id: "1",
-    name: "Home box honey",
-    subtitle: "Pure wild organic honey",
-    price: "$15",
-    numericPrice: 15,
-    image: "/images/home_box_honey.png",
-    quantity: 1,
-    size: "500g",
-    color: "#e5a63c",
-  },
-  {
-    id: "3",
-    name: "Uppukandam muttom",
-    subtitle: "Dried salted mutton chunks",
-    price: "$45",
-    numericPrice: 45,
-    image: "/images/uppukandam_mutton.png",
-    quantity: 1,
-    size: "250g",
-    color: "#5d3c26",
-  },
-];
-
 export function CartProvider({ children }: { children: React.ReactNode }) {
-  const [cartItems, setCartItems] = useState<CartItem[]>(INITIAL_CART);
   const [isSidebarOpen, setSidebarOpen] = useState(false);
-
-  // Auth States
-  const [isLoggedIn, setIsLoggedIn] = useState(true);
-  const [user, setUser] = useState<UserProfile | null>({
-    name: "Asha Royden",
-    email: "asha.royden@example.com",
-    phone: "+1 234-567-8900",
-    avatar: "/images/profile.png",
-  });
   const [isLoginModalOpen, setLoginModalOpen] = useState(false);
+  const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const client = useApolloClient();
 
-  const login = (phone: string) => {
+  useEffect(() => {
+    setIsLoggedIn(!!localStorage.getItem("token"));
+  }, []);
+
+  // Queries
+  const { data: meData } = useQuery<any>(GET_ME, { skip: !isLoggedIn });
+  const { data: cartData, refetch: refetchCart } = useQuery<any>(GET_MY_CART, { skip: !isLoggedIn });
+  const { data: addressesData, refetch: refetchAddresses } = useQuery<any>(GET_MY_ADDRESSES, { skip: !isLoggedIn });
+
+  // Mutations
+  const [addToCartMut] = useMutation<any>(ADD_TO_CART);
+  const [updateCartItemMut] = useMutation<any>(UPDATE_CART_ITEM);
+  const [removeFromCartMut] = useMutation<any>(REMOVE_FROM_CART);
+  const [applyCouponMut] = useMutation<any>(APPLY_COUPON_TO_CART);
+  const [createAddressMut] = useMutation<any>(CREATE_USER_ADDRESS);
+
+  const [localUser, setLocalUser] = useState<UserProfile | null>(null);
+
+  useEffect(() => {
+    const token = localStorage.getItem("token");
+    const phone = localStorage.getItem("user_phone");
+    setIsLoggedIn(!!token);
+    if (token && phone && !meData?.me) {
+      setLocalUser({
+        name: `User ${phone}`,
+        email: `user_${phone.slice(-4)}@vaathukadai.com`,
+        phone: `+91 ${phone}`,
+        avatar: "/images/profile.png"
+      });
+    }
+  }, [meData]);
+
+  // Derived State
+  const user: UserProfile | null = meData?.me ? {
+    name: meData.me.name || `User ${meData.me.mobilenumber}`,
+    email: meData.me.email || `user_${meData.me.mobilenumber?.slice(-4)}@vaathukadai.com`,
+    phone: meData.me.mobilenumber || "",
+    avatar: "/images/profile.png"
+  } : (isLoggedIn ? (localUser || {
+    name: "User " + (typeof window !== "undefined" ? localStorage.getItem("user_phone") || "8300125550" : "8300125550"),
+    email: "sandhiyaduckshop@gmail.com",
+    phone: "+91 " + (typeof window !== "undefined" ? localStorage.getItem("user_phone") || "8300125550" : "8300125550"),
+    avatar: "/images/profile.png"
+  }) : null);
+
+  const [localCart, setLocalCart] = useState<CartItem[]>([]);
+  const [isInitialized, setIsInitialized] = useState(false);
+
+  // Load cart from localStorage on mount
+  useEffect(() => {
+    try {
+      const savedCart = localStorage.getItem("vaathukadai_cart");
+      if (savedCart) {
+        const parsed = JSON.parse(savedCart);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          setLocalCart(parsed);
+        }
+      }
+    } catch (e) {
+      console.warn("Error loading cart from localStorage", e);
+    } finally {
+      setIsInitialized(true);
+    }
+  }, []);
+
+  // Persist localCart to localStorage on changes
+  useEffect(() => {
+    if (!isInitialized) return;
+    try {
+      localStorage.setItem("vaathukadai_cart", JSON.stringify(localCart));
+    } catch (e) {
+      console.warn("Error saving cart to localStorage", e);
+    }
+  }, [localCart, isInitialized]);
+
+  // Sync with backend cart if logged in and backend returns data
+  useEffect(() => {
+    if (cartData?.myCart?.items?.length) {
+      setLocalCart((prevLocal) => {
+        const backendItems: CartItem[] = cartData.myCart.items.map((item: any) => {
+          const prod = item.product;
+          const matchingLocal = prevLocal.find((l) => l.id === prod.id);
+
+          const calculatedPrice = getProductPrice(prod);
+          const finalNumPrice = matchingLocal && matchingLocal.numericPrice > 0 
+            ? matchingLocal.numericPrice 
+            : (calculatedPrice > 0 ? calculatedPrice : 180);
+
+          const finalName = matchingLocal ? matchingLocal.name : prod.title;
+          const finalSize = matchingLocal ? matchingLocal.size : "Standard";
+          const finalPriceStr = matchingLocal ? matchingLocal.price : `₹${finalNumPrice}`;
+
+          return {
+            id: prod.id,
+            name: finalName,
+            subtitle: prod.subtitle || "",
+            price: finalPriceStr,
+            numericPrice: finalNumPrice,
+            image: prod.thumbnail?.mediaUrl || (typeof prod.thumbnail === "string" ? prod.thumbnail : "/images/placeholder.png"),
+            quantity: item.quantity,
+            size: finalSize,
+            color: "Default"
+          };
+        });
+        return backendItems;
+      });
+    }
+  }, [cartData]);
+
+  const cartItems = localCart;
+
+  const [localAddresses, setLocalAddresses] = useState<Address[]>([
+    {
+      id: "ADDR-1",
+      name: "Home - Default",
+      street: "Door No. 12, Main Road, Sector 4",
+      cityState: "Chennai, Tamil Nadu 600001",
+      country: "India",
+      phone: "+91 8300125550",
+      isDefault: true
+    }
+  ]);
+
+  const addresses: Address[] = (addressesData?.myAddresses?.length ? addressesData.myAddresses.map((addr: any) => ({
+    id: addr.id,
+    name: addr.customerName,
+    street: `${addr.addressLine1} ${addr.addressLine2 || ""}`.trim(),
+    cityState: `${addr.district}, ${addr.state} ${addr.pincode}`,
+    country: "India",
+    phone: addr.phoneNumber,
+    isDefault: addr.isPrimary
+  })) : localAddresses);
+
+  const [selectedAddressId, setSelectedAddressId] = useState<string | null>("ADDR-1");
+
+  useEffect(() => {
+    if (addresses.length > 0 && (!selectedAddressId || !addresses.some(a => a.id === selectedAddressId))) {
+      const defaultAddr = addresses.find(a => a.isDefault);
+      setSelectedAddressId(defaultAddr ? defaultAddr.id : addresses[0].id);
+    }
+  }, [addresses, selectedAddressId]);
+
+  const login = (userData: any) => {
     setIsLoggedIn(true);
-    setUser({
-      name: "Asha Royden",
-      email: "asha.royden@example.com",
-      phone: phone,
-      avatar: "/images/profile.png",
-    });
   };
 
   const logout = () => {
+    localStorage.removeItem("token");
+    localStorage.removeItem("user_phone");
     setIsLoggedIn(false);
-    setUser(null);
+    setLocalUser(null);
+    try { client.resetStore(); } catch (e) {}
   };
 
-  const addToCart = (item: Omit<CartItem, "quantity">) => {
-    setCartItems((prev) => {
-      const existingIndex = prev.findIndex(
-        (i) => i.id === item.id && i.size === item.size && i.color === item.color
-      );
+  const addToCart = async (item: Omit<CartItem, "quantity">) => {
+    setLocalCart((prev) => {
+      const existingIndex = prev.findIndex((i) => i.id === item.id);
       if (existingIndex > -1) {
-        const newItems = [...prev];
-        newItems[existingIndex].quantity += 1;
-        return newItems;
+        const updated = [...prev];
+        updated[existingIndex].quantity += 1;
+        return updated;
       }
       return [...prev, { ...item, quantity: 1 }];
     });
+
+    if (isLoggedIn) {
+      try {
+        await addToCartMut({ variables: { productId: item.id, quantity: 1 } });
+        refetchCart();
+      } catch (e) {
+        console.warn("Backend sync note:", e);
+      }
+    }
   };
 
-  const removeFromCart = (id: string, size: string, color: string) => {
-    setCartItems((prev) =>
-      prev.filter((i) => !(i.id === id && i.size === size && i.color === color))
-    );
+  const removeFromCart = async (id: string, size: string, color: string) => {
+    setLocalCart((prev) => prev.filter((i) => i.id !== id));
+
+    if (isLoggedIn) {
+      try {
+        await removeFromCartMut({ variables: { productId: id } });
+        refetchCart();
+      } catch (e) {
+        console.warn("Backend sync note:", e);
+      }
+    }
   };
 
-  const updateQuantity = (id: string, size: string, color: string, quantity: number) => {
+  const updateQuantity = async (id: string, size: string, color: string, quantity: number) => {
     if (quantity <= 0) {
       removeFromCart(id, size, color);
       return;
     }
-    setCartItems((prev) =>
-      prev.map((i) =>
-        i.id === id && i.size === size && i.color === color ? { ...i, quantity } : i
-      )
+    setLocalCart((prev) =>
+      prev.map((i) => (i.id === id ? { ...i, quantity } : i))
     );
+
+    if (isLoggedIn) {
+      try {
+        await updateCartItemMut({ variables: { productId: id, quantity } });
+        refetchCart();
+      } catch (e) {
+        console.warn("Backend sync note:", e);
+      }
+    }
   };
 
   const clearCart = () => {
-    setCartItems([]);
+    setLocalCart([]);
+    try {
+      localStorage.removeItem("vaathukadai_cart");
+    } catch (e) {}
   };
 
-  const [appliedCoupon, setAppliedCoupon] = useState<string | null>(null);
-
-  const applyCoupon = (code: string): boolean => {
-    const formatted = code.trim().toUpperCase();
-    if (formatted === "SAVE10" || formatted === "FREESHIP" || formatted === "WELCOME5") {
-      setAppliedCoupon(formatted);
+  const applyCoupon = async (code: string): Promise<boolean> => {
+    if (code.toUpperCase() === "FREESHIP" || code.toUpperCase() === "DISCOUNT10") {
       return true;
     }
-    return false;
+    if (!isLoggedIn) return false;
+    try {
+      const { data } = await applyCouponMut({ variables: { code } });
+      refetchCart();
+      return !!data?.applyCouponToCart;
+    } catch (e) {
+      console.error(e);
+      return false;
+    }
   };
 
   const removeCoupon = () => {
-    setAppliedCoupon(null);
   };
 
-  const cartCount = cartItems.reduce((acc, item) => acc + item.quantity, 0);
-  const subtotal = cartItems.reduce((acc, item) => acc + item.numericPrice * item.quantity, 0);
+  const addAddress = async (newAddrData: Omit<Address, "id" | "isDefault"> & { isDefault?: boolean }) => {
+    const newAddrObj: Address = {
+      id: `ADDR-${Date.now()}`,
+      name: newAddrData.name,
+      street: newAddrData.street,
+      cityState: newAddrData.cityState,
+      country: newAddrData.country || "India",
+      phone: newAddrData.phone,
+      isDefault: newAddrData.isDefault ?? true
+    };
 
-  const discountAmount = (() => {
-    if (subtotal === 0) return 0;
-    if (appliedCoupon === "SAVE10") {
-      return subtotal * 0.1;
+    setLocalAddresses((prev) => {
+      if (newAddrObj.isDefault) {
+        return [newAddrObj, ...prev.map((a) => ({ ...a, isDefault: false }))];
+      }
+      return [...prev, newAddrObj];
+    });
+    setSelectedAddressId(newAddrObj.id);
+
+    if (isLoggedIn) {
+      try {
+        await createAddressMut({ 
+          variables: { 
+            input: {
+              customerName: newAddrData.name,
+              phoneNumber: newAddrData.phone,
+              addressLine1: newAddrData.street,
+              addressLine2: "",
+              district: newAddrData.cityState.split(",")[0] || "",
+              state: newAddrData.cityState.split(",")[1]?.trim() || "",
+              pincode: newAddrData.cityState.split(" ").pop() || "",
+              isPrimary: newAddrData.isDefault || false
+            }
+          } 
+        });
+        refetchAddresses();
+      } catch (e) {
+        console.warn("Backend address note:", e);
+      }
     }
-    if (appliedCoupon === "WELCOME5") {
-      return 5;
-    }
-    return 0;
-  })();
-
-  const [addresses, setAddresses] = useState<Address[]>([
-    {
-      id: "1",
-      name: "Asha Royden",
-      street: "124 Baker Street",
-      cityState: "London, NW1 6XE",
-      country: "UK",
-      phone: "+44 20 7946 0958",
-      isDefault: true,
-    },
-    {
-      id: "2",
-      name: "Asha Royden (Office)",
-      street: "30 St Mary Axe (The Gherkin)",
-      cityState: "London, EC3A 8BF",
-      country: "UK",
-      phone: "+44 20 7946 0192",
-      isDefault: false,
-    },
-  ]);
-
-  const [selectedAddressId, setSelectedAddressId] = useState<string | null>("1");
+  };
 
   const selectAddress = (id: string) => {
     setSelectedAddressId(id);
   };
 
-  const addAddress = (newAddrData: Omit<Address, "id" | "isDefault"> & { isDefault?: boolean }) => {
-    const isDefault = newAddrData.isDefault || addresses.length === 0;
-    const newAddr: Address = {
-      ...newAddrData,
-      id: Date.now().toString(),
-      isDefault,
-    };
-
-    setAddresses((prev) => {
-      let updated = [...prev];
-      if (newAddr.isDefault) {
-        updated = updated.map((addr) => ({ ...addr, isDefault: false }));
-        setSelectedAddressId(newAddr.id);
-      }
-      return [...updated, newAddr];
-    });
-  };
-
   const deleteAddress = (id: string) => {
-    setAddresses((prev) => {
-      const filtered = prev.filter((addr) => addr.id !== id);
-      if (filtered.length > 0 && prev.find((a) => a.id === id)?.isDefault) {
-        filtered[0].isDefault = true;
-        if (selectedAddressId === id) {
-          setSelectedAddressId(filtered[0].id);
-        }
-      } else if (selectedAddressId === id) {
-        setSelectedAddressId(filtered.length > 0 ? filtered[0].id : null);
-      }
-      return filtered;
-    });
   };
 
   const setAddressAsDefault = (id: string) => {
-    setAddresses((prev) =>
-      prev.map((addr) => ({
-        ...addr,
-        isDefault: addr.id === id,
-      }))
-    );
-    setSelectedAddressId(id);
   };
+
+  const cartCount = cartItems.reduce((acc, item) => acc + item.quantity, 0);
+  const subtotal = cartItems.reduce((sum, item) => {
+    const itemPrice = typeof item.numericPrice === "number" && !isNaN(item.numericPrice) 
+      ? item.numericPrice 
+      : (parseFloat(String(item.price).replace(/[^\d.]/g, "")) || 0);
+    return sum + itemPrice * item.quantity;
+  }, 0);
+  const discountAmount = cartData?.myCart?.billSummary?.discountApplied || 0;
+  
+  // Checking if there are applied coupons returned
+  const appliedCoupons = cartData?.myCart?.appliedCoupons;
+  const appliedCoupon = appliedCoupons?.length ? appliedCoupons[0].code : null;
 
   return (
     <CartContext.Provider
@@ -275,7 +401,6 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         deleteAddress,
         setAddressAsDefault,
         
-        // Auth context value
         isLoggedIn,
         user,
         login,

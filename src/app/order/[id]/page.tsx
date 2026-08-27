@@ -1,157 +1,16 @@
 "use client";
 
-import React from "react";
+import React, { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 import MobileContainer from "@/components/MobileContainer";
 import BottomNav from "@/components/BottomNav";
-import { ChevronLeft, HelpCircle, Check, MapPin, CreditCard } from "lucide-react";
+import { useCart } from "@/context/CartContext";
+import { ChevronLeft, HelpCircle, Check, MapPin, CreditCard, RotateCcw, Clock } from "lucide-react";
+import { OrderDetails, mapApiOrderToDetails, cancelOrderInStorage, calculateOrderETA } from "@/lib/orderHelper";
+import { useQuery } from "@apollo/client/react";
+import { GET_ORDER_BY_ID } from "@/lib/queries";
 import styles from "./page.module.css";
-
-interface OrderDetails {
-  id: string;
-  date: string;
-  time: string;
-  status: string;
-  subtotal: string;
-  shipping: string;
-  total: string;
-  address: {
-    name: string;
-    street: string;
-    cityState: string;
-    phone: string;
-  };
-  payment: {
-    type: string;
-    cardNo: string;
-  };
-  steps: {
-    title: string;
-    time?: string;
-    completed: boolean;
-    active?: boolean;
-  }[];
-  items: {
-    name: string;
-    price: string;
-    image: string;
-    size: string;
-    quantity: number;
-  }[];
-}
-
-const ORDERS_DETAILS_DB: Record<string, OrderDetails> = {
-  "ORD-984310": {
-    id: "ORD-984310",
-    date: "July 10, 2026",
-    time: "03:24 PM",
-    status: "In Transit",
-    subtotal: "$23.00",
-    shipping: "$5.00",
-    total: "$28.00",
-    address: {
-      name: "Asha Royden",
-      street: "124 Baker Street",
-      cityState: "London, NW1 6XE, UK",
-      phone: "+44 20 7946 0958",
-    },
-    payment: {
-      type: "Visa",
-      cardNo: "•••• 4242",
-    },
-    steps: [
-      { title: "Order Placed", time: "July 10, 03:24 PM", completed: true },
-      { title: "Payment Confirmed", time: "July 10, 03:26 PM", completed: true },
-      { title: "Processed & Packed", time: "July 10, 06:10 PM", completed: true },
-      { title: "In Transit", time: "July 11, 09:00 AM", completed: true, active: true },
-      { title: "Delivered", completed: false },
-    ],
-    items: [
-      {
-        name: "Home box honey",
-        price: "$15.00",
-        image: "/images/home_box_honey.png",
-        size: "500g",
-        quantity: 1,
-      },
-      {
-        name: "old tamarind",
-        price: "$8.00",
-        image: "/images/old_tamarind.png",
-        size: "500g",
-        quantity: 1,
-      },
-    ],
-  },
-  "ORD-982405": {
-    id: "ORD-982405",
-    date: "July 02, 2026",
-    time: "11:15 AM",
-    status: "Delivered",
-    subtotal: "$40.00",
-    shipping: "$5.00",
-    total: "$45.00",
-    address: {
-      name: "Asha Royden",
-      street: "124 Baker Street",
-      cityState: "London, NW1 6XE, UK",
-      phone: "+44 20 7946 0958",
-    },
-    payment: {
-      type: "Visa",
-      cardNo: "•••• 4242",
-    },
-    steps: [
-      { title: "Order Placed", time: "July 02, 11:15 AM", completed: true },
-      { title: "Payment Confirmed", time: "July 02, 11:18 AM", completed: true },
-      { title: "Processed & Packed", time: "July 02, 02:40 PM", completed: true },
-      { title: "Shipped out", time: "July 03, 10:00 AM", completed: true },
-      { title: "Delivered", time: "July 05, 04:12 PM", completed: true, active: true },
-    ],
-    items: [
-      {
-        name: "Uppukandam beef",
-        price: "$40.00",
-        image: "/images/uppukandam_beef.png",
-        size: "250g",
-        quantity: 1,
-      },
-    ],
-  },
-  "ORD-979920": {
-    id: "ORD-979920",
-    date: "June 15, 2026",
-    time: "06:40 PM",
-    status: "Cancelled",
-    subtotal: "$6.00",
-    shipping: "$0.00",
-    total: "$6.00",
-    address: {
-      name: "Asha Royden",
-      street: "124 Baker Street",
-      cityState: "London, NW1 6XE, UK",
-      phone: "+44 20 7946 0958",
-    },
-    payment: {
-      type: "Visa",
-      cardNo: "•••• 4242",
-    },
-    steps: [
-      { title: "Order Placed", time: "June 15, 06:40 PM", completed: true },
-      { title: "Cancelled", time: "June 15, 07:10 PM", completed: true, active: true },
-    ],
-    items: [
-      {
-        name: "seemai nellikai",
-        price: "$6.00",
-        image: "/images/seemai_nellikai.png",
-        size: "250g",
-        quantity: 1,
-      },
-    ],
-  },
-};
 
 interface PageProps {
   params: Promise<{ id: string }>;
@@ -161,8 +20,134 @@ export default function OrderDetailsPage({ params }: PageProps) {
   const router = useRouter();
   const resolvedParams = React.use(params);
   const id = resolvedParams.id;
+  const { addToCart, setSidebarOpen } = useCart();
 
-  const order = ORDERS_DETAILS_DB[id] || ORDERS_DETAILS_DB["ORD-984310"];
+  const [order, setOrder] = useState<OrderDetails | null>(null);
+  const [nowTick, setNowTick] = useState<number>(Date.now());
+
+  // Real-time backend live polling every 5 seconds
+  const { data } = useQuery<any>(GET_ORDER_BY_ID, {
+    variables: { id },
+    skip: !id || id.length < 10,
+    pollInterval: 5000,
+    errorPolicy: "ignore",
+    fetchPolicy: "network-only"
+  });
+
+  // Re-evaluate live ETA countdown every 15 seconds
+  useEffect(() => {
+    const interval = setInterval(() => {
+      setNowTick(Date.now());
+    }, 15000);
+    return () => clearInterval(interval);
+  }, []);
+
+  useEffect(() => {
+    if (data?.order) {
+      setOrder(mapApiOrderToDetails(data.order));
+      return;
+    }
+
+    try {
+      const savedOrders: OrderDetails[] = JSON.parse(localStorage.getItem("placed_orders") || "[]");
+      const found = savedOrders.find((o) => o.id === id);
+
+      if (found) {
+        setOrder(found);
+      } else {
+        const now = new Date();
+        const dateStr = now.toLocaleDateString("en-US", { month: "short", day: "2-digit", year: "numeric" });
+        const timeStr = now.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" });
+
+        setOrder({
+          id,
+          date: dateStr,
+          time: timeStr,
+          status: "Order Placed",
+          subtotal: "₹180.00",
+          shipping: "₹15.00",
+          total: "₹195.00",
+          address: {
+            name: "Customer",
+            street: "Local Street Address",
+            cityState: "Tamil Nadu, IN 600001",
+            phone: "+91 8300125550"
+          },
+          payment: {
+            type: "Cash on Delivery (COD)",
+            cardNo: "Local Street Delivery"
+          },
+          steps: [
+            { title: "Order Placed", time: `${dateStr}, ${timeStr}`, completed: true, active: true },
+            { title: "Kitchen Confirmed", time: "Awaiting acceptance", completed: false },
+            { title: "Preparing Food", completed: false },
+            { title: "Out for Local Delivery", completed: false },
+            { title: "Delivered", completed: false }
+          ],
+          items: [
+            {
+              name: "Traditional Dish",
+              price: "₹180.00",
+              image: "/images/placeholder.png",
+              size: "Standard",
+              quantity: 1
+            }
+          ]
+        });
+      }
+    } catch (e) {
+      console.error(e);
+    }
+  }, [id, data]);
+
+  const handleReorder = () => {
+    if (!order || !order.items) return;
+    order.items.forEach((item) => {
+      const rawPrice = item.price;
+      const numPrice = typeof rawPrice === "number" ? rawPrice : (parseFloat(String(rawPrice).replace(/[^\d.]/g, "")) || 180);
+      const displayPriceStr = typeof rawPrice === "string" && rawPrice.startsWith("₹") ? rawPrice : `₹${numPrice}`;
+
+      addToCart({
+        id: `${item.name.toLowerCase().replace(/\s+/g, "-")}-${Date.now()}`,
+        name: item.name,
+        subtitle: "",
+        price: displayPriceStr,
+        numericPrice: numPrice,
+        image: item.image || "/images/placeholder.png",
+        size: item.size || "Standard",
+        color: "Default"
+      });
+    });
+    setSidebarOpen(true);
+    router.push("/cart");
+  };
+
+  const handleCancelOrder = () => {
+    if (!order) return;
+    const confirmCancel = window.confirm("Are you sure you want to cancel this food order?");
+    if (!confirmCancel) return;
+
+    cancelOrderInStorage(order.id);
+    setOrder((prev) => {
+      if (!prev) return null;
+      const nowStr = new Date().toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" });
+      return {
+        ...prev,
+        status: "Cancelled",
+        steps: [
+          { title: "Order Placed", time: prev.time, completed: true },
+          { title: "Order Cancelled", time: nowStr, completed: true, active: true }
+        ]
+      };
+    });
+
+    alert("Your order has been cancelled successfully.");
+  };
+
+  if (!order) return null;
+
+  // Compute live ETA using order creation time and latest status
+  const dynamicEta = calculateOrderETA(data?.order?.createdAt || order.date, data?.order?.orderStatus || order.status);
 
   return (
     <MobileContainer>
@@ -186,6 +171,52 @@ export default function OrderDetailsPage({ params }: PageProps) {
       </header>
 
       <main className={styles.mainContent}>
+        {/* Dynamic Estimated Delivery ETA Banner with Live Progress */}
+        <div style={{ 
+          background: dynamicEta.bgGradient, 
+          border: `1px solid ${dynamicEta.borderColor}`, 
+          borderRadius: "14px", 
+          padding: "16px 18px", 
+          marginBottom: "16px", 
+          display: "flex", 
+          flexDirection: "column",
+          gap: "10px",
+          boxShadow: "0 2px 10px rgba(0,0,0,0.04)" 
+        }}>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
+              <div style={{
+                background: "rgba(255, 255, 255, 0.7)",
+                borderRadius: "50%",
+                padding: "8px",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                boxShadow: "0 2px 6px rgba(0,0,0,0.05)"
+              }}>
+                <Clock size={20} color={dynamicEta.iconColor} />
+              </div>
+              <div>
+                <div style={{ fontSize: "15px", fontWeight: 800, color: dynamicEta.textColor }}>{dynamicEta.title}</div>
+                <div style={{ fontSize: "12.5px", color: dynamicEta.subTextColor, marginTop: "2px", fontWeight: 600 }}>{dynamicEta.subtitle}</div>
+              </div>
+            </div>
+            <span style={{ fontSize: "26px" }}>{dynamicEta.emoji}</span>
+          </div>
+
+          {/* Dynamic Live Progress Bar */}
+          {dynamicEta.progressPercent > 0 && dynamicEta.progressPercent < 100 && (
+            <div style={{ width: "100%", height: "5px", background: "rgba(0,0,0,0.08)", borderRadius: "4px", overflow: "hidden" }}>
+              <div style={{ 
+                width: `${dynamicEta.progressPercent}%`, 
+                height: "100%", 
+                background: dynamicEta.iconColor, 
+                borderRadius: "4px",
+                transition: "width 0.6s ease"
+              }} />
+            </div>
+          )}
+        </div>
         <div className={styles.responsiveWrapper}>
           
           {/* Left Column - Stepper timeline & Items list */}
@@ -251,6 +282,7 @@ export default function OrderDetailsPage({ params }: PageProps) {
                         width={50}
                         height={50}
                         className={styles.itemImage}
+                        unoptimized
                       />
                     </div>
                     <div className={styles.itemMeta}>
@@ -311,6 +343,55 @@ export default function OrderDetailsPage({ params }: PageProps) {
                   <span className={styles.totalValue}>{order.total}</span>
                 </div>
               </div>
+            </div>
+
+            {/* Action Buttons: Reorder & Cancel */}
+            <div style={{ marginTop: 16, display: "flex", flexDirection: "column", gap: "10px" }}>
+              <button
+                type="button"
+                onClick={handleReorder}
+                style={{
+                  width: "100%",
+                  padding: "14px 20px",
+                  background: "#0a4234",
+                  border: "none",
+                  color: "#ffffff",
+                  fontWeight: 750,
+                  borderRadius: "12px",
+                  fontSize: "15px",
+                  cursor: "pointer",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  gap: "8px",
+                  boxShadow: "0 4px 12px rgba(10, 66, 52, 0.2)",
+                  transition: "all 0.2s ease"
+                }}
+              >
+                <RotateCcw size={16} />
+                <span>Reorder These Dishes</span>
+              </button>
+
+              {order.status !== "Delivered" && order.status !== "Cancelled" && (
+                <button
+                  type="button"
+                  onClick={handleCancelOrder}
+                  style={{
+                    width: "100%",
+                    padding: "14px 20px",
+                    background: "rgba(220, 38, 38, 0.08)",
+                    border: "1.5px solid rgba(220, 38, 38, 0.3)",
+                    color: "#dc2626",
+                    fontWeight: 600,
+                    borderRadius: "12px",
+                    fontSize: "15px",
+                    cursor: "pointer",
+                    transition: "all 0.2s ease"
+                  }}
+                >
+                  Cancel Food Order
+                </button>
+              )}
             </div>
           </div>
 

@@ -8,50 +8,20 @@ import BottomNav from "@/components/BottomNav";
 import { ChevronRight } from "lucide-react";
 import styles from "./page.module.css";
 
-interface CategoryData {
-  id: string;
-  name: string;
-  emoji: string;
-  count: string;
-  gradient: string;
-}
+import { useQuery } from "@apollo/client/react";
+import { GET_CATEGORIES } from "@/lib/queries";
 
-const CATEGORIES_DATA: CategoryData[] = [
-  {
-    id: "honey",
-    name: "Honey",
-    emoji: "🍯",
-    count: "1 Item",
-    gradient: "linear-gradient(135deg, #e9e9e7 0%, #dfdfdf 100%)",
-  },
-  {
-    id: "dry-fish",
-    name: "Dry Fish",
-    emoji: "🐟",
-    count: "5 Items",
-    gradient: "linear-gradient(135deg, #e9e9e7 0%, #dfdfdf 100%)",
-  },
-  {
-    id: "meat",
-    name: "Dry Meat",
-    emoji: "🥩",
-    count: "2 Items",
-    gradient: "linear-gradient(135deg, #e9e9e7 0%, #dfdfdf 100%)",
-  },
-  {
-    id: "traditional",
-    name: "Traditional",
-    emoji: "🌿",
-    count: "5 Items",
-    gradient: "linear-gradient(135deg, #e9e9e7 0%, #dfdfdf 100%)",
-  },
-];
+import { extractProductImage } from "@/lib/imageHelper";
 
 export default function AllCategoriesPage() {
   const router = useRouter();
 
-  const handleCategorySelect = (id: string) => {
-    router.push("/products");
+  const { data, loading, error } = useQuery<any>(GET_CATEGORIES);
+  const categories = data?.categories || [];
+
+  const handleCategorySelect = (id: string, title?: string) => {
+    const target = title || id;
+    router.push(`/products?category=${encodeURIComponent(target)}`);
   };
 
   return (
@@ -60,28 +30,45 @@ export default function AllCategoriesPage() {
 
       <main className={styles.mainContent}>
         <div className={styles.grid}>
-          {CATEGORIES_DATA.map((category) => (
-            <button
-              key={category.id}
-              className={styles.card}
-              onClick={() => handleCategorySelect(category.id)}
-              style={{ background: category.gradient }}
-              type="button"
-            >
-              <div className={styles.emojiContainer}>
-                <span className={styles.emoji}>{category.emoji}</span>
-              </div>
-              
-              <div className={styles.info}>
-                <h3 className={styles.name}>{category.name}</h3>
-                <span className={styles.count}>{category.count}</span>
-              </div>
+          {loading ? (
+            <p>Loading categories...</p>
+          ) : error ? (
+            <p>Error loading categories</p>
+          ) : (
+            categories.map((category: any) => {
+              const imgUrl = extractProductImage(category, "");
+              return (
+                <button
+                  key={category.id}
+                  className={styles.card}
+                  onClick={() => handleCategorySelect(category.id, category.title)}
+                  style={{ background: "linear-gradient(135deg, #e9e9e7 0%, #dfdfdf 100%)" }}
+                  type="button"
+                >
+                  <div className={styles.emojiContainer}>
+                    {imgUrl ? (
+                      <img
+                        src={imgUrl}
+                        alt={category.title || "Category"}
+                        style={{ width: 24, height: 24, objectFit: "cover", borderRadius: 4 }}
+                      />
+                    ) : (
+                      <span className={styles.emoji}>🏷️</span>
+                    )}
+                  </div>
+                  
+                  <div className={styles.info}>
+                    <h3 className={styles.name}>{category.title}</h3>
+                    <span className={styles.count}>{category.products?.length || 0} Items</span>
+                  </div>
 
-              <div className={styles.arrowButton}>
-                <ChevronRight size={18} className={styles.arrowIcon} />
-              </div>
-            </button>
-          ))}
+                  <div className={styles.arrowButton}>
+                    <ChevronRight size={18} className={styles.arrowIcon} />
+                  </div>
+                </button>
+              );
+            })
+          )}
         </div>
       </main>
 

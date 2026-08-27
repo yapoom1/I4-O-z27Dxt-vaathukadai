@@ -3,10 +3,15 @@
 import React, { useState } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { Plus, Minus, X, ChevronLeft, ShoppingBag } from "lucide-react";
+import { Plus, Minus, X, ChevronLeft, ShoppingBag, Loader2, MapPin, CreditCard, Banknote, Smartphone, CheckCircle2 } from "lucide-react";
 import MobileContainer from "@/components/MobileContainer";
 import BottomNav from "@/components/BottomNav";
 import { useCart } from "@/context/CartContext";
+import { useMutation } from "@apollo/client/react";
+import { CHECKOUT_CART } from "@/lib/queries";
+import { saveOrderToLocalStorage } from "@/lib/orderHelper";
+import AddAddressModal from "@/components/AddAddressModal";
+import PaymentGatewayModal from "@/components/PaymentGatewayModal";
 import styles from "./page.module.css";
 
 export default function MobileCartPage() {
@@ -23,22 +28,63 @@ export default function MobileCartPage() {
     addresses,
     selectedAddressId,
     selectAddress,
+    clearCart,
   } = useCart();
+
+  const [checkoutCart, { loading: checkoutLoading }] = useMutation<any>(CHECKOUT_CART);
 
   const [promoCode, setPromoCode] = useState("");
   const [isSelectingAddress, setIsSelectingAddress] = useState(false);
+  const [paymentMode, setPaymentMode] = useState<"COD" | "UPI" | "CARD">("COD");
+  const [isAddAddressOpen, setIsAddAddressOpen] = useState(false);
+  const [isPaymentGatewayOpen, setIsPaymentGatewayOpen] = useState(false);
 
   const selectedAddress = addresses.find((a) => a.id === selectedAddressId) || addresses.find((a) => a.isDefault) || addresses[0];
 
-  const shippingCost = cartItems.length > 0 ? (appliedCoupon === "FREESHIP" ? 0 : 15.21) : 0;
+  const shippingCost = cartItems.length > 0 ? (appliedCoupon === "FREESHIP" ? 0 : 40) : 0;
   const totalAmount = Math.max(0, subtotal - discountAmount + shippingCost);
 
-  const handleApplyPromo = (e: React.FormEvent) => {
+  const executeOrderCheckout = async (paymentInfo: { paymentMethod: string; paymentDetail: string }) => {
+    const orderId = `ORD-${Math.floor(100000 + Math.random() * 900000)}`;
+    saveOrderToLocalStorage({
+      orderId,
+      items: cartItems,
+      subtotal,
+      shippingCost,
+      totalAmount,
+      selectedAddress,
+      paymentMethod: paymentInfo.paymentMethod,
+      paymentDetail: paymentInfo.paymentDetail
+    });
+
+    try {
+      await checkoutCart({ variables: { paymentMethod: paymentInfo.paymentMethod } });
+    } catch (e: any) {
+      console.warn("Backend checkout note:", e);
+    }
+
+    clearCart();
+    router.push(`/order/${orderId}`);
+  };
+
+  const handleCheckout = () => {
+    if (paymentMode === "COD") {
+      executeOrderCheckout({
+        paymentMethod: "Cash on Delivery (COD)",
+        paymentDetail: "Pay on Delivery"
+      });
+    } else {
+      setIsPaymentGatewayOpen(true);
+    }
+  };
+
+  const handleApplyPromo = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (applyCoupon(promoCode)) {
+    const success = await applyCoupon(promoCode);
+    if (success) {
       alert(`Promo code ${promoCode.toUpperCase()} applied!`);
     } else {
-      alert("Invalid code! Try 'SAVE10', 'WELCOME5', or 'FREESHIP'");
+      alert("Invalid code!");
     }
   };
 
@@ -74,6 +120,7 @@ export default function MobileCartPage() {
                       width={90}
                       height={100}
                       className={styles.itemImage}
+                      unoptimized
                     />
                     <button
                       onClick={() => removeFromCart(item.id, item.size, item.color)}
@@ -140,116 +187,37 @@ export default function MobileCartPage() {
               </button>
             </div>
 
-            {/* Shipping Address Section */}
-            <div className={styles.addressSection}>
-              <div className={styles.sectionHeader}>
-                <h4 className={styles.sectionTitle}>Shipping Address</h4>
-                {addresses.length > 0 && (
-                  <button
-                    type="button"
-                    className={styles.changeAddressBtn}
-                    onClick={() => setIsSelectingAddress(!isSelectingAddress)}
-                  >
-                    {isSelectingAddress ? "Cancel" : "Change"}
-                  </button>
-                )}
-              </div>
-
-              {addresses.length === 0 ? (
-                <div className={styles.noAddressBox}>
-                  <p className={styles.noAddressText}>No shipping addresses saved.</p>
-                  <button
-                    type="button"
-                    className={styles.addAddressLink}
-                    onClick={() => router.push("/addresses")}
-                  >
-                    Add Address
-                  </button>
-                </div>
-              ) : (
-                <>
-                  {/* Always show selected address card first */}
-                  {selectedAddress && (
-                    <div className={styles.selectedAddressCard}>
-                      <div className={styles.selectedHeader}>
-                        <span className={styles.selectedName}>{selectedAddress.name}</span>
-                        {selectedAddress.isDefault && (
-                          <span className={styles.miniBadge}>Default</span>
-                        )}
-                      </div>
-                      <p className={styles.selectedStreet}>{selectedAddress.street}</p>
-                      <p className={styles.selectedCity}>{selectedAddress.cityState}</p>
-                    </div>
-                  )}
-
-                  {/* Show other addresses list and inline manage button when selecting */}
-                  {isSelectingAddress && (
-                    <div className={styles.otherAddressesSection}>
-                      <span className={styles.otherAddressesTitle}>Choose another address:</span>
-                      {addresses.filter((addr) => addr.id !== selectedAddress?.id).length === 0 ? (
-                        <p className={styles.noOtherText}>No other addresses saved.</p>
-                      ) : (
-                        <div className={styles.addressSelectorList}>
-                          {addresses
-                            .filter((addr) => addr.id !== selectedAddress?.id)
-                            .map((addr) => (
-                              <div
-                                key={addr.id}
-                                className={styles.selectorCard}
-                                onClick={() => {
-                                  selectAddress(addr.id);
-                                  setIsSelectingAddress(false);
-                                }}
-                              >
-                                <div className={styles.selectorHeader}>
-                                  <span className={styles.selectorName}>{addr.name}</span>
-                                  {addr.isDefault && <span className={styles.miniBadge}>Default</span>}
-                                </div>
-                                <p className={styles.selectorStreet}>{addr.street}</p>
-                                <p className={styles.selectorCity}>{addr.cityState}</p>
-                              </div>
-                            ))}
-                        </div>
-                      )}
-                      <button
-                        type="button"
-                        className={styles.manageAddressBtnInline}
-                        onClick={() => router.push("/addresses")}
-                      >
-                        Manage Addresses
-                      </button>
-                    </div>
-                  )}
-                </>
-              )}
-            </div>
-
             {/* Price Breakdowns */}
-            <div className={styles.pricingSummary}>
+            <div className={styles.pricingSummary} style={{ marginTop: "16px" }}>
               <div className={styles.summaryRow}>
-                <span>Sub total:</span>
-                <span>${subtotal.toFixed(2)}</span>
+                <span>Item Subtotal:</span>
+                <span>₹{subtotal.toFixed(2)}</span>
               </div>
               {appliedCoupon && (
                 <div className={styles.summaryRow}>
                   <span>Discount ({appliedCoupon}):</span>
-                  <span>-${discountAmount.toFixed(2)}</span>
+                  <span>-₹{discountAmount.toFixed(2)}</span>
                 </div>
               )}
               <div className={styles.summaryRow}>
-                <span>Shipping:</span>
-                <span>${shippingCost.toFixed(2)}</span>
+                <span>Delivery Fee:</span>
+                <span>₹{shippingCost.toFixed(2)}</span>
               </div>
               <div className={`${styles.summaryRow} ${styles.totalRow}`}>
-                <span>Total:</span>
-                <span>${totalAmount.toFixed(2)}</span>
+                <span>Total Amount to Pay:</span>
+                <span>₹{totalAmount.toFixed(2)}</span>
               </div>
             </div>
 
             {/* Action Checkout CTA */}
-            <div className={styles.actionContainer}>
-              <button className={styles.checkoutBtn} type="button">
-                Proceed to checkout
+            <div className={styles.actionContainer} style={{ marginTop: "20px" }}>
+              <button 
+                className={styles.checkoutBtn} 
+                type="button" 
+                onClick={() => router.push("/checkout")}
+                style={{ padding: "16px", borderRadius: "16px", fontSize: "16px", fontWeight: 800, backgroundColor: "#E86024" }}
+              >
+                Proceed to Checkout • ₹{totalAmount.toFixed(2)} →
               </button>
             </div>
           </>

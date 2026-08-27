@@ -111,14 +111,19 @@ export default function ProfilePage() {
               {/* User Avatar Card */}
               <div className={styles.userCard}>
                 <div className={styles.avatarContainer}>
-                  <Image
-                    src={user.avatar || "/images/profile.png"}
-                    alt={`${user.name} Profile`}
-                    width={96}
-                    height={96}
-                    className={styles.avatar}
-                    priority
-                  />
+                  <div style={{
+                    width: 80, 
+                    height: 80, 
+                    borderRadius: "50%", 
+                    backgroundColor: "#f5f5f5", 
+                    display: "flex", 
+                    alignItems: "center", 
+                    justifyContent: "center",
+                    margin: "0 auto",
+                    border: "2px solid #e0e0e0"
+                  }}>
+                    <User size={36} color="#666" />
+                  </div>
                 </div>
                 <h3 className={styles.userName}>{user.name}</h3>
                 <p className={styles.userEmail}>{user.email}</p>
@@ -154,8 +159,12 @@ export default function ProfilePage() {
                         router.push("/orders");
                       } else if (item.id === "shipping") {
                         router.push("/addresses");
+                      } else if (item.id === "payment") {
+                        router.push("/payments");
                       } else if (item.id === "promos") {
-                        alert("Your active promo code is: SAVE10");
+                        router.push("/coupons");
+                      } else if (item.id === "settings") {
+                        router.push("/settings");
                       } else if (item.id === "logout") {
                         logout();
                       }

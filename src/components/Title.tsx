@@ -7,8 +7,8 @@ export default function Title() {
   return (
     <div className={styles.container}>
       <h1 className={styles.title}>
-        Discover attractive<br />
-        discount sales
+        Authentic Tamil Nadu<br />
+        <span style={{ color: "var(--accent-orange)", fontWeight: 800 }}>Heritage Taste & Delicacies</span>
       </h1>
     </div>
   );
