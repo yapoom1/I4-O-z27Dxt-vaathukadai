@@ -236,17 +236,51 @@
 }
 
 .cartButton {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 32px;
-  height: 32px;
+  position: relative;
+  width: 36px;
+  height: 36px;
   display: flex;
   justify-content: center;
   align-items: center;
   border-radius: 50%;
-  background: none;
-  transition: opacity 0.25s ease, transform 0.25s ease;
+  background-color: #E86024;
+  color: #ffffff;
+  border: none;
+  cursor: pointer;
+  box-shadow: 0 4px 12px rgba(232, 96, 36, 0.35);
+  transition: transform 0.2s ease, background-color 0.2s ease;
+}
+
+.cartButton:hover {
+  transform: scale(1.08);
+  background-color: #d05018;
+}
+
+.cartButton:active {
+  transform: scale(0.92);
+}
+
+.cartIcon {
+  color: #ffffff;
+}
+
+.cartBadge {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  background-color: #0A4234;
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 800;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: 999px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid #ffffff;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
 }
 
 .cartButton:hover {

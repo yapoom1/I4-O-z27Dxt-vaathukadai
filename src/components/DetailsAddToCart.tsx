@@ -5,16 +5,25 @@ import { Plus, Minus } from "lucide-react";
 import styles from "./DetailsAddToCart.module.css";
 import { useCart } from "@/context/CartContext";
 import { getProductPrice } from "@/lib/portionHelper";
+import { extractProductImage } from "@/lib/imageHelper";
 
 export default function DetailsAddToCart({ product }: { product?: any }) {
-  const { cartItems, addToCart, updateQuantity, removeFromCart } = useCart();
+  const { cartItems, addToCart, updateQuantity, removeFromCart, isLoggedIn, setLoginModalOpen } = useCart();
 
   if (!product) return null;
 
-  const cartItem = cartItems.find((item) => item.id === product.id);
+  const cartItem = cartItems.find((item) => 
+    item.id === product.id || item.id.replace(/-(quarter|half|full)$/, "") === product.id
+  );
   const quantity = cartItem ? cartItem.quantity : 0;
+  const currentSize = cartItem ? cartItem.size : (product.selectedSize || "Standard");
+  const currentId = cartItem ? cartItem.id : product.id;
 
   const handleIncrement = () => {
+    if (!isLoggedIn) {
+      setLoginModalOpen(true);
+      return;
+    }
     if (quantity === 0) {
       const realNumPrice = typeof product.numericPrice === "number" && product.numericPrice > 0
         ? product.numericPrice
@@ -29,20 +38,20 @@ export default function DetailsAddToCart({ product }: { product?: any }) {
         subtitle: product.subtitle || "",
         price: displayPriceStr,
         numericPrice: realNumPrice,
-        image: product.thumbnail?.mediaUrl || (typeof product.thumbnail === "string" ? product.thumbnail : "/images/placeholder.png"),
+        image: extractProductImage(product),
         size: product.selectedSize || "Standard",
         color: "Default"
       });
     } else {
-      updateQuantity(product.id, "Standard", "Default", quantity + 1);
+      updateQuantity(currentId, currentSize, "Default", quantity + 1);
     }
   };
 
   const handleDecrement = () => {
     if (quantity > 1) {
-      updateQuantity(product.id, "Standard", "Default", quantity - 1);
+      updateQuantity(currentId, currentSize, "Default", quantity - 1);
     } else if (quantity === 1) {
-      removeFromCart(product.id, "Standard", "Default");
+      removeFromCart(currentId, currentSize, "Default");
     }
   };
 

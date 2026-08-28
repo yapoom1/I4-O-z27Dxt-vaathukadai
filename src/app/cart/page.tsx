@@ -21,6 +21,7 @@ export default function MobileCartPage() {
     updateQuantity,
     removeFromCart,
     subtotal,
+    shippingCost,
     appliedCoupon,
     discountAmount,
     applyCoupon,
@@ -29,6 +30,8 @@ export default function MobileCartPage() {
     selectedAddressId,
     selectAddress,
     clearCart,
+    isLoggedIn,
+    setLoginModalOpen,
   } = useCart();
 
   const [checkoutCart, { loading: checkoutLoading }] = useMutation<any>(CHECKOUT_CART);
@@ -41,7 +44,6 @@ export default function MobileCartPage() {
 
   const selectedAddress = addresses.find((a) => a.id === selectedAddressId) || addresses.find((a) => a.isDefault) || addresses[0];
 
-  const shippingCost = cartItems.length > 0 ? (appliedCoupon === "FREESHIP" ? 0 : 40) : 0;
   const totalAmount = Math.max(0, subtotal - discountAmount + shippingCost);
 
   const executeOrderCheckout = async (paymentInfo: { paymentMethod: string; paymentDetail: string }) => {
@@ -133,12 +135,20 @@ export default function MobileCartPage() {
 
                   {/* Details Info */}
                   <div className={styles.itemInfo}>
-                    <h3 className={styles.itemName}>{item.name}</h3>
-                    <p className={styles.itemSubtitle}>{item.subtitle}</p>
-                    <span className={styles.itemSize}>{item.size}</span>
+                    <h3 className={styles.itemName}>
+                      {item.name} {item.size && item.size !== "Standard" ? `(${item.size})` : ""}
+                    </h3>
+                    {item.subtitle && <p className={styles.itemSubtitle}>{item.subtitle}</p>}
+                    <div style={{ display: "flex", gap: "8px", alignItems: "center", fontSize: "12px", color: "#666", marginTop: "2px" }}>
+                      <span>Portion: <strong>{item.size}</strong></span>
+                      <span>•</span>
+                      <span>Price: <strong>{item.price}</strong></span>
+                    </div>
                     
-                    <div className={styles.priceRow}>
-                      <span className={styles.itemPrice}>{item.price}</span>
+                    <div className={styles.priceRow} style={{ marginTop: "6px" }}>
+                      <span className={styles.itemPrice}>
+                        Total: ₹{((item.numericPrice || parseFloat(String(item.price).replace(/[^\d.]/g, "")) || 0) * item.quantity).toFixed(2)}
+                      </span>
                       {/* Quantity Controls */}
                       <div className={styles.quantityControls}>
                         <button
@@ -214,7 +224,14 @@ export default function MobileCartPage() {
               <button 
                 className={styles.checkoutBtn} 
                 type="button" 
-                onClick={() => router.push("/checkout")}
+                onClick={() => {
+                  if (!isLoggedIn) {
+                    setLoginModalOpen(true);
+                    router.push("/login");
+                  } else {
+                    router.push("/checkout");
+                  }
+                }}
                 style={{ padding: "16px", borderRadius: "16px", fontSize: "16px", fontWeight: 800, backgroundColor: "#E86024" }}
               >
                 Proceed to Checkout • ₹{totalAmount.toFixed(2)} →

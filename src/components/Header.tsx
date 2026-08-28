@@ -43,11 +43,23 @@ export default function Header({ searchQuery, onSearchChange, showSearch = false
   };
 
   const handleCartClick = () => {
+    if (!isLoggedIn) {
+      setLoginModalOpen(true);
+      return;
+    }
     if (window.innerWidth < 768) {
       router.push("/cart");
     } else {
       setSidebarOpen(true);
     }
+  };
+
+  const handleWishlistClick = () => {
+    if (!isLoggedIn) {
+      setLoginModalOpen(true);
+      return;
+    }
+    setWishlistOpen(true);
   };
 
   const handleProfileClick = () => {
@@ -119,7 +131,7 @@ export default function Header({ searchQuery, onSearchChange, showSearch = false
         <button 
           className={styles.iconButton} 
           aria-label="Wishlist"
-          onClick={() => setWishlistOpen(true)}
+          onClick={handleWishlistClick}
           title="My Wishlist"
         >
           <Heart size={20} strokeWidth={1.8} className={styles.icon} />

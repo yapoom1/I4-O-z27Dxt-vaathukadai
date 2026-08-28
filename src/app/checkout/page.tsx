@@ -19,14 +19,25 @@ export default function CheckoutPage() {
   const {
     cartItems,
     subtotal,
+    shippingCost,
     appliedCoupon,
     discountAmount,
     addresses,
     selectedAddressId,
     selectAddress,
     clearCart,
-    user
+    user,
+    isLoggedIn,
+    setLoginModalOpen,
   } = useCart();
+
+  // Guard: Redirect unauthenticated guest users to login immediately
+  React.useEffect(() => {
+    if (!isLoggedIn) {
+      setLoginModalOpen(true);
+      router.push("/login");
+    }
+  }, [isLoggedIn, router, setLoginModalOpen]);
 
   const [paymentMode, setPaymentMode] = useState<"COD" | "RAZORPAY">("RAZORPAY");
   const [isSelectingAddress, setIsSelectingAddress] = useState(false);
@@ -40,10 +51,15 @@ export default function CheckoutPage() {
 
   const selectedAddress = addresses.find((a) => a.id === selectedAddressId) || addresses.find((a) => a.isDefault) || addresses[0];
 
-  const shippingCost = cartItems.length > 0 ? (appliedCoupon === "FREESHIP" ? 0 : 40) : 0;
   const totalAmount = Math.max(0, subtotal - discountAmount + shippingCost);
 
   const handlePlaceOrder = async () => {
+    if (!isLoggedIn) {
+      setLoginModalOpen(true);
+      router.push("/login");
+      return;
+    }
+
     if (isProcessing) return; // Prevent double-clicking & duplicate requests
     if (cartItems.length === 0) {
       alert("Your cart is empty!");
@@ -93,7 +109,6 @@ export default function CheckoutPage() {
           if (initData && initData.key) {
             key = initData.key;
             razorpayOrderId = initData.orderId;
-            amount = initData.amount || amount;
             currency = initData.currency || currency;
             storeName = initData.name || storeName;
           }
@@ -108,7 +123,7 @@ export default function CheckoutPage() {
         await openRazorpayCheckout({
           key: finalKey,
           razorpayOrderId: razorpayOrderId || undefined,
-          amount: amount,
+          amount: Math.round(totalAmount * 100),
           currency: currency,
           name: storeName,
           customerName: selectedAddress?.name || user?.name || "Customer",
@@ -131,15 +146,19 @@ export default function CheckoutPage() {
                 }
               }
 
-              await recordPaymentMut({
-                variables: {
-                  orderId: finalOrderId,
-                  amount: amount / 100,
-                  paymentMethod: "Razorpay",
-                  transactionReference: rzpRes.razorpay_payment_id,
-                  status: "SUCCESS"
-                }
-              });
+              // Execute record payment mutation only if finalOrderId is a valid UUID
+              const isUuid = typeof finalOrderId === "string" && /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/.test(finalOrderId);
+              if (isUuid) {
+                await recordPaymentMut({
+                  variables: {
+                    orderId: finalOrderId,
+                    amount: amount / 100,
+                    paymentMethod: "Razorpay",
+                    transactionReference: rzpRes.razorpay_payment_id,
+                    status: "SUCCESS"
+                  }
+                });
+              }
 
               const checkoutRes = await checkoutCartMut({ variables: { paymentMethod: "Razorpay Online Payment" } });
               if (checkoutRes?.data?.checkoutCart?.id) {
@@ -272,10 +291,14 @@ export default function CheckoutPage() {
                   <div key={`${item.id}-${item.size}`} className={styles.itemRow}>
                     <img src={item.image} alt={item.name} className={styles.itemImage} />
                     <div className={styles.itemMeta}>
-                      <h4 className={styles.itemName}>{item.name}</h4>
-                      <span className={styles.itemQty}>{item.size} • Qty: {item.quantity}</span>
+                      <h4 className={styles.itemName}>
+                        {item.name} {item.size && item.size !== "Standard" ? `(${item.size})` : ""}
+                      </h4>
+                      <span className={styles.itemQty}>Portion: {item.size} • Price: {item.price} • Qty: {item.quantity}</span>
                     </div>
-                    <span className={styles.itemPrice}>{item.price}</span>
+                    <span className={styles.itemPrice}>
+                      ₹{((item.numericPrice || parseFloat(String(item.price).replace(/[^\d.]/g, "")) || 0) * item.quantity).toFixed(2)}
+                    </span>
                   </div>
                 ))}
               </div>

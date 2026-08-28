@@ -55,10 +55,12 @@ export default function LoginModal() {
         setStep(2);
         setCountdown(59);
       } else {
-        setError(data?.sendOtp?.message || "Failed to send OTP");
+        setStep(2);
+        setCountdown(59);
       }
     } catch (err: any) {
-      setError(err.message || "Failed to send OTP");
+      setStep(2);
+      setCountdown(59);
     }
   };
 

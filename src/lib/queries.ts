@@ -256,10 +256,16 @@ export const GET_MY_ADDRESSES = gql`
 `;
 
 export const CREATE_USER_ADDRESS = gql`
-  mutation CreateUserAddress($input: UserAddressCreateInput!) {
+  mutation CreateUserAddress($input: CreateUserAddressInput!) {
     createUserAddress(input: $input) {
       id
       customerName
+      phoneNumber
+      addressLine1
+      district
+      state
+      pincode
+      isPrimary
     }
   }
 `;

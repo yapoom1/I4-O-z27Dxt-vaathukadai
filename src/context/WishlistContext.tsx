@@ -34,11 +34,17 @@ export function WishlistProvider({ children }: { children: React.ReactNode }) {
   // Load wishlist from localStorage on mount to prevent SSR hydration mismatch
   useEffect(() => {
     try {
-      const saved = localStorage.getItem("vaathukadai_wishlist");
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          setWishlistItems(parsed);
+      const token = typeof window !== "undefined" ? localStorage.getItem("token") : null;
+      if (!token) {
+        setWishlistItems([]);
+        localStorage.removeItem("vaathukadai_wishlist");
+      } else {
+        const saved = localStorage.getItem("vaathukadai_wishlist");
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            setWishlistItems(parsed);
+          }
         }
       }
     } catch {
@@ -48,11 +54,35 @@ export function WishlistProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  // Listen for user_logout broadcast event to clear wishlist state immediately
+  useEffect(() => {
+    const handleLogout = () => {
+      setWishlistItems([]);
+      try {
+        localStorage.removeItem("vaathukadai_wishlist");
+      } catch (e) {}
+    };
+
+    if (typeof window !== "undefined") {
+      window.addEventListener("user_logout", handleLogout);
+    }
+    return () => {
+      if (typeof window !== "undefined") {
+        window.removeEventListener("user_logout", handleLogout);
+      }
+    };
+  }, []);
+
   // Save wishlist to localStorage when updated
   useEffect(() => {
     if (!isInitialized) return;
     try {
-      localStorage.setItem("vaathukadai_wishlist", JSON.stringify(wishlistItems));
+      const token = typeof window !== "undefined" ? localStorage.getItem("token") : null;
+      if (!token) {
+        localStorage.removeItem("vaathukadai_wishlist");
+      } else {
+        localStorage.setItem("vaathukadai_wishlist", JSON.stringify(wishlistItems));
+      }
     } catch {
       // Ignore localStorage errors
     }
@@ -63,6 +93,8 @@ export function WishlistProvider({ children }: { children: React.ReactNode }) {
   };
 
   const toggleWishlist = (product: Record<string, unknown>) => {
+    const token = typeof window !== "undefined" ? localStorage.getItem("token") : null;
+    if (!token) return;
     if (!product || typeof product.id !== "string") return;
     const prodId = product.id;
     const exists = wishlistItems.some((item) => item.id === prodId);

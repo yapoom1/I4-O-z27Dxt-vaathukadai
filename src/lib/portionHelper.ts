@@ -61,8 +61,31 @@ export function formatVariantLabel(childTitle: string, parentTitle: string): str
   return "Portion";
 }
 
+export function isPortionEligible(product: any): boolean {
+  if (!product) return false;
+
+  // 1. If product explicitly has child portion products in DB, it is eligible
+  if (Array.isArray(product.children) && product.children.length > 0) {
+    return true;
+  }
+
+  const titleLower = (product.title || "").toLowerCase().trim();
+
+  // Enable portions strictly for Vathu/Duck Gravy, Vathu/Duck Fry, and Kadai Fry items
+  const isDuck = titleLower.includes("duck") || titleLower.includes("vathu") || titleLower.includes("vaathu");
+  const isGravyOrFry = titleLower.includes("gravy") || titleLower.includes("fry");
+  const isKadaiFry = titleLower.includes("kadai") && titleLower.includes("fry");
+
+  return (isDuck && isGravyOrFry) || isKadaiFry;
+}
+
 export function getProductVariants(product: any): ProductVariant[] {
   if (!product) return [];
+
+  // Check if product qualifies for portions (only Gravies, Fry, Grill items or items with DB children)
+  if (!isPortionEligible(product)) {
+    return [];
+  }
 
   const basePrice = getProductPrice(product);
 
@@ -93,67 +116,29 @@ export function getProductVariants(product: any): ProductVariant[] {
     });
   }
 
-  // 2. Otherwise, check if this is a "Portionable Dish" that needs synthetic portions
-  // (e.g. Biryani, Fry, Gravy) but NOT standalone items (Live birds, Eggs, Raw meat)
-  const tLower = (product.title || "").toLowerCase();
-  
-  // Do NOT add portions for these types of products:
-  const isExcluded = 
-    tLower.includes("live") || 
-    tLower.includes("bird") || 
-    tLower.includes("egg") || 
-    tLower.includes("muttai") || 
-    tLower.includes("kalakki") || 
-    tLower.includes("meat") || 
-    tLower.includes("1kg") || 
-    tLower.includes("meal") || 
-    tLower.includes("dosa") || 
-    tLower.includes("idli") ||
-    tLower.includes("parotta") ||
-    tLower.includes("chapathi");
+  // 2. Otherwise, generate 1/4, 1/2, Full portion options for eligible Gravy/Fry/Grill products
+  const quarterPrice = basePrice > 0 ? basePrice : 120;
+  const halfPrice = Math.round((quarterPrice * 1.8333) / 10) * 10;
+  const fullPrice = Math.round((quarterPrice * 3.3333) / 10) * 10;
 
-  const isPortionable = 
-    tLower.includes("fry") || 
-    tLower.includes("roast") || 
-    tLower.includes("gravy") || 
-    tLower.includes("curry") || 
-    tLower.includes("kulambu") || 
-    tLower.includes("briyani") || 
-    tLower.includes("biryani") || 
-    tLower.includes("chilli") || 
-    tLower.includes("65") || 
-    tLower.includes("pepper") || 
-    tLower.includes("nattukozhi") || 
-    tLower.includes("chicken") || 
-    tLower.includes("mutton") || 
-    tLower.includes("kudal");
-
-  if (!isExcluded && isPortionable) {
-    const halfPrice = Math.round(basePrice * 0.55);
-    const quarterPrice = Math.round(basePrice * 0.3);
-
-    return [
-      {
-        id: `${product.id}-quarter`,
-        title: `${product.title} - 1/4`,
-        label: "1/4",
-        price: quarterPrice > 0 ? quarterPrice : 150,
-      },
-      {
-        id: `${product.id}-half`,
-        title: `${product.title} - 1/2`,
-        label: "1/2",
-        price: halfPrice > 0 ? halfPrice : 280,
-      },
-      {
-        id: product.id,
-        title: product.title,
-        label: "Full",
-        price: basePrice > 0 ? basePrice : 550,
-      },
-    ];
-  }
-
-  // All other products: no child variants
-  return [];
+  return [
+    {
+      id: `${product.id}-quarter`,
+      title: `${product.title} - 1/4`,
+      label: "1/4",
+      price: quarterPrice,
+    },
+    {
+      id: `${product.id}-half`,
+      title: `${product.title} - 1/2`,
+      label: "1/2",
+      price: halfPrice,
+    },
+    {
+      id: `${product.id}-full`,
+      title: `${product.title} - Full`,
+      label: "Full",
+      price: fullPrice,
+    },
+  ];
 }

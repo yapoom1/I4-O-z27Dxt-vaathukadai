@@ -3,15 +3,21 @@
 import React from "react";
 import { Heart } from "lucide-react";
 import { useWishlist } from "@/context/WishlistContext";
+import { useCart } from "@/context/CartContext";
 import styles from "./FavoriteButton.module.css";
 
 export default function FavoriteButton({ productId, product }: { productId: string; product?: any }) {
   const { toggleWishlist, isInWishlist } = useWishlist();
+  const { isLoggedIn, setLoginModalOpen } = useCart();
   const liked = isInWishlist(productId);
 
   const toggleLike = (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
+    if (!isLoggedIn) {
+      setLoginModalOpen(true);
+      return;
+    }
     toggleWishlist(product || { id: productId, title: "Product", price: 180 });
   };
   

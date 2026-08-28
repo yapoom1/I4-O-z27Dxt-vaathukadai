@@ -76,8 +76,8 @@ export async function openRazorpayCheckout({
     return false;
   }
 
-  // Backend returns amount in paise (e.g. 18000 paise for ₹180)
-  const amountInPaise = amount > 1000 ? Math.round(amount) : Math.round(amount * 100);
+  // Ensure amount is passed in paise to Razorpay SDK (e.g. 50000 paise for ₹500)
+  const amountInPaise = amount > 5000 ? Math.round(amount) : Math.round(amount * 100);
 
   const options: any = {
     key,

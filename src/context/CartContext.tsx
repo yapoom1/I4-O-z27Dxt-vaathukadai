@@ -13,6 +13,7 @@ import {
   CREATE_USER_ADDRESS
 } from "@/lib/queries";
 import { getProductPrice } from "@/lib/portionHelper";
+import { extractProductImage } from "@/lib/imageHelper";
 
 export interface CartItem {
   id: string;
@@ -53,6 +54,8 @@ interface CartContextType {
   setSidebarOpen: (open: boolean) => void;
   cartCount: number;
   subtotal: number;
+  shippingCost: number;
+  deliveryFee: number;
   appliedCoupon: string | null;
   discountAmount: number;
   applyCoupon: (code: string) => Promise<boolean>;
@@ -156,13 +159,20 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     }
   }, [localCart, isInitialized]);
 
+// Helper to strip generated variant suffixes for backend GraphQL queries requiring valid UUIDs
+const getCleanProductId = (id: string): string => {
+  return id.replace(/-(quarter|half|full)$/, "");
+};
+
   // Sync with backend cart if logged in and backend returns data
   useEffect(() => {
+    if (!isLoggedIn) return;
     if (cartData?.myCart?.items?.length) {
       setLocalCart((prevLocal) => {
         const backendItems: CartItem[] = cartData.myCart.items.map((item: any) => {
           const prod = item.product;
-          const matchingLocal = prevLocal.find((l) => l.id === prod.id);
+          const cleanProdId = prod.id;
+          const matchingLocal = prevLocal.find((l) => getCleanProductId(l.id) === cleanProdId);
 
           const calculatedPrice = getProductPrice(prod);
           const finalNumPrice = matchingLocal && matchingLocal.numericPrice > 0 
@@ -172,14 +182,15 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
           const finalName = matchingLocal ? matchingLocal.name : prod.title;
           const finalSize = matchingLocal ? matchingLocal.size : "Standard";
           const finalPriceStr = matchingLocal ? matchingLocal.price : `₹${finalNumPrice}`;
+          const finalId = matchingLocal ? matchingLocal.id : prod.id;
 
           return {
-            id: prod.id,
+            id: finalId,
             name: finalName,
             subtitle: prod.subtitle || "",
             price: finalPriceStr,
             numericPrice: finalNumPrice,
-            image: prod.thumbnail?.mediaUrl || (typeof prod.thumbnail === "string" ? prod.thumbnail : "/images/placeholder.png"),
+            image: matchingLocal?.image || extractProductImage(prod),
             quantity: item.quantity,
             size: finalSize,
             color: "Default"
@@ -188,9 +199,9 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         return backendItems;
       });
     }
-  }, [cartData]);
+  }, [cartData, isLoggedIn]);
 
-  const cartItems = localCart;
+  const cartItems = isLoggedIn ? localCart : [];
 
   const [localAddresses, setLocalAddresses] = useState<Address[]>([
     {
@@ -204,7 +215,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     }
   ]);
 
-  const addresses: Address[] = (addressesData?.myAddresses?.length ? addressesData.myAddresses.map((addr: any) => ({
+  const addresses: Address[] = isLoggedIn ? (addressesData?.myAddresses?.length ? addressesData.myAddresses.map((addr: any) => ({
     id: addr.id,
     name: addr.customerName,
     street: `${addr.addressLine1} ${addr.addressLine2 || ""}`.trim(),
@@ -212,7 +223,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     country: "India",
     phone: addr.phoneNumber,
     isDefault: addr.isPrimary
-  })) : localAddresses);
+  })) : localAddresses) : [];
 
   const [selectedAddressId, setSelectedAddressId] = useState<string | null>("ADDR-1");
 
@@ -228,16 +239,40 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   };
 
   const logout = () => {
+    // 1. Clear tokens & user data
     localStorage.removeItem("token");
     localStorage.removeItem("user_phone");
+
+    // 2. Clear stored user items
+    try {
+      localStorage.removeItem("vaathukadai_cart");
+      localStorage.removeItem("vaathukadai_wishlist");
+      localStorage.removeItem("placed_orders");
+      localStorage.removeItem("vaathukadai_addresses");
+    } catch (e) {}
+
+    // 3. Reset all context states
     setIsLoggedIn(false);
     setLocalUser(null);
+    setLocalCart([]);
+    setSelectedAddressId(null);
+
+    // 4. Broadcast logout event to clear other contexts (e.g., WishlistContext)
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new Event("user_logout"));
+    }
+
+    // 5. Reset Apollo Store
     try { client.resetStore(); } catch (e) {}
   };
 
   const addToCart = async (item: Omit<CartItem, "quantity">) => {
+    if (!isLoggedIn) {
+      setLoginModalOpen(true);
+      return;
+    }
     setLocalCart((prev) => {
-      const existingIndex = prev.findIndex((i) => i.id === item.id);
+      const existingIndex = prev.findIndex((i) => i.id === item.id && i.size === item.size);
       if (existingIndex > -1) {
         const updated = [...prev];
         updated[existingIndex].quantity += 1;
@@ -248,7 +283,8 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 
     if (isLoggedIn) {
       try {
-        await addToCartMut({ variables: { productId: item.id, quantity: 1 } });
+        const cleanId = getCleanProductId(item.id);
+        await addToCartMut({ variables: { productId: cleanId, quantity: 1 } });
         refetchCart();
       } catch (e) {
         console.warn("Backend sync note:", e);
@@ -257,11 +293,12 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   };
 
   const removeFromCart = async (id: string, size: string, color: string) => {
-    setLocalCart((prev) => prev.filter((i) => i.id !== id));
+    setLocalCart((prev) => prev.filter((i) => !(i.id === id && i.size === size)));
 
     if (isLoggedIn) {
       try {
-        await removeFromCartMut({ variables: { productId: id } });
+        const cleanId = getCleanProductId(id);
+        await removeFromCartMut({ variables: { productId: cleanId } });
         refetchCart();
       } catch (e) {
         console.warn("Backend sync note:", e);
@@ -275,12 +312,13 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       return;
     }
     setLocalCart((prev) =>
-      prev.map((i) => (i.id === id ? { ...i, quantity } : i))
+      prev.map((i) => (i.id === id && i.size === size ? { ...i, quantity } : i))
     );
 
     if (isLoggedIn) {
       try {
-        await updateCartItemMut({ variables: { productId: id, quantity } });
+        const cleanId = getCleanProductId(id);
+        await updateCartItemMut({ variables: { productId: cleanId, quantity } });
         refetchCart();
       } catch (e) {
         console.warn("Backend sync note:", e);
@@ -378,6 +416,11 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const appliedCoupons = cartData?.myCart?.appliedCoupons;
   const appliedCoupon = appliedCoupons?.length ? appliedCoupons[0].code : null;
 
+  // Dynamically fetch deliveryFee from backend GraphQL myCart (fallback to 99)
+  const backendDeliveryFee = cartData?.myCart?.billSummary?.deliveryFee ?? cartData?.myCart?.deliveryFee ?? null;
+  const deliveryFee = (backendDeliveryFee != null && Number(backendDeliveryFee) > 0) ? Number(backendDeliveryFee) : 99;
+  const shippingCost = cartItems.length > 0 ? (appliedCoupon === "FREESHIP" ? 0 : deliveryFee) : 0;
+
   return (
     <CartContext.Provider
       value={{
@@ -390,6 +433,8 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         setSidebarOpen,
         cartCount,
         subtotal,
+        shippingCost,
+        deliveryFee,
         appliedCoupon,
         discountAmount,
         applyCoupon,

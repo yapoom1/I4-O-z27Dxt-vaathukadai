@@ -23,11 +23,12 @@ export default function ProductDetailInteractive({ product }: ProductDetailInter
     return getProductVariants(product);
   }, [product]);
 
-  const [selectedVariantIndex, setSelectedVariantIndex] = useState(0);
-  const activeVariant = variants && variants.length > 0 ? (variants[selectedVariantIndex] || variants[0]) : null;
+  const basePrice = getProductPrice(product);
+  const [selectedVariantIndex, setSelectedVariantIndex] = useState<number | null>(null);
+  const activeVariant = variants && variants.length > 0 && selectedVariantIndex !== null ? variants[selectedVariantIndex] : null;
 
-  const currentPrice = activeVariant ? activeVariant.price : getProductPrice(product);
-  const currentTitle = activeVariant ? activeVariant.title : product.title;
+  const currentPrice = activeVariant ? activeVariant.price : basePrice;
+  const currentTitle = product.title;
   const currentId = activeVariant ? activeVariant.id : product.id;
   const currentLabel = activeVariant ? activeVariant.label : "Standard";
   const displayPrice = `₹${currentPrice}`;
@@ -111,7 +112,9 @@ export default function ProductDetailInteractive({ product }: ProductDetailInter
               subtitle: product.subtitle,
               price: displayPrice, 
               numericPrice: currentPrice,
-              selectedSize: currentLabel
+              selectedSize: currentLabel,
+              image: displayImg,
+              thumbnail: product.thumbnail
             }} 
           />
         </div>

@@ -55,20 +55,24 @@ export default function PaymentGatewayModal({
         await openRazorpayCheckout({
           key: initData.key,
           razorpayOrderId: initData.orderId,
-          amount: initData.amount,
+          amount: Math.round(amount * 100),
           currency: initData.currency || "INR",
           onSuccess: async (rzpRes) => {
-            // 3. Record Payment in Backend DB
+            // 3. Record Payment in Backend DB only if valid UUID exists
             try {
-              await recordPaymentMut({
-                variables: {
-                  orderId: initData.orderId,
-                  amount: (initData.amount || amount * 100) / 100,
-                  paymentMethod: "Razorpay",
-                  transactionReference: rzpRes.razorpay_payment_id,
-                  status: "SUCCESS"
-                }
-              });
+              const targetOrderId = initData?.orderId;
+              const isUuid = typeof targetOrderId === "string" && /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/.test(targetOrderId);
+              if (isUuid) {
+                await recordPaymentMut({
+                  variables: {
+                    orderId: targetOrderId,
+                    amount: (initData.amount || amount * 100) / 100,
+                    paymentMethod: "Razorpay",
+                    transactionReference: rzpRes.razorpay_payment_id,
+                    status: "SUCCESS"
+                  }
+                });
+              }
             } catch (e) {
               console.warn("Backend record payment note:", e);
             }

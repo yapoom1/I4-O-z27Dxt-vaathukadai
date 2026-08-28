@@ -15,7 +15,7 @@ export const FORCE_BOTTOM_NAV = true;
 export default function BottomNav() {
   const router = useRouter();
   const pathname = usePathname();
-  const { setSidebarOpen } = useCart();
+  const { setSidebarOpen, isLoggedIn, setLoginModalOpen } = useCart();
   const { setWishlistOpen } = useWishlist();
 
   useEffect(() => {
@@ -49,11 +49,23 @@ export default function BottomNav() {
   };
 
   const handleCartClick = () => {
+    if (!isLoggedIn) {
+      setLoginModalOpen(true);
+      return;
+    }
     if (window.innerWidth < 768) {
       router.push("/cart");
     } else {
       setSidebarOpen(true);
     }
+  };
+
+  const handleWishlistClick = () => {
+    if (!isLoggedIn) {
+      setLoginModalOpen(true);
+      return;
+    }
+    setWishlistOpen(true);
   };
 
   const handleCategoriesClick = () => {
@@ -104,7 +116,7 @@ export default function BottomNav() {
         {/* Wishlist Tab */}
         <button
           className={`${styles.navItem} ${activeTab === "favorites" ? styles.activeItem : styles.inactiveItem}`}
-          onClick={() => setWishlistOpen(true)}
+          onClick={handleWishlistClick}
           aria-label="Wishlist"
         >
           <Heart size={18} strokeWidth={2.5} />

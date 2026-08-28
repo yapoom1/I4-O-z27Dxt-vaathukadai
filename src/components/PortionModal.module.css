@@ -1,0 +1,204 @@
+.backdrop {
+  position: fixed;
+  inset: 0;
+  background-color: rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(4px);
+  z-index: 1200;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.25s ease, visibility 0.25s ease;
+}
+
+.backdropOpen {
+  opacity: 1;
+  visibility: visible;
+}
+
+.bottomSheet {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  max-width: 520px;
+  margin: 0 auto;
+  background-color: #ffffff;
+  border-top-left-radius: 24px;
+  border-top-right-radius: 24px;
+  padding: 20px 20px 24px;
+  z-index: 1210;
+  box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.15);
+  transform: translateY(100%);
+  transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.sheetOpen {
+  transform: translateY(0);
+}
+
+.handleBar {
+  width: 40px;
+  height: 4px;
+  background-color: #e0e0e0;
+  border-radius: 2px;
+  margin: 0 auto 16px;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 16px;
+  border-bottom: 1px solid #f0f0f0;
+}
+
+.headerLeft {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.productThumb {
+  width: 56px;
+  height: 56px;
+  border-radius: 12px;
+  object-fit: cover;
+  background-color: #f7f7f7;
+}
+
+.headerInfo {
+  display: flex;
+  flex-direction: column;
+}
+
+.productTitle {
+  font-size: 16px;
+  font-weight: 700;
+  color: #1a1a1a;
+  margin: 0;
+}
+
+.basePrice {
+  font-size: 13px;
+  color: #666666;
+  margin-top: 2px;
+}
+
+.closeBtn {
+  background: #f5f5f5;
+  border: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #555;
+  cursor: pointer;
+  transition: background-color 0.2s;
+}
+
+.closeBtn:hover {
+  background-color: #e8e8e8;
+}
+
+.sectionTitle {
+  font-size: 14px;
+  font-weight: 700;
+  color: #333333;
+  margin: 16px 0 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.variantList {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 20px;
+}
+
+.variantCard {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 16px;
+  border-radius: 16px;
+  border: 1.5px solid #eaeaea;
+  background-color: #fafafa;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.variantCard:hover {
+  border-color: #E86024;
+  background-color: #fff9f6;
+}
+
+.variantCardSelected {
+  border-color: #E86024;
+  background-color: #fff4ef;
+  box-shadow: 0 4px 12px rgba(232, 96, 36, 0.12);
+}
+
+.variantLeft {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.radioCircle {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 2px solid #ccc;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s;
+}
+
+.radioCircleSelected {
+  border-color: #E86024;
+  background-color: #E86024;
+}
+
+.radioDot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background-color: #ffffff;
+}
+
+.variantLabel {
+  font-size: 15px;
+  font-weight: 700;
+  color: #222222;
+}
+
+.variantPrice {
+  font-size: 15px;
+  font-weight: 800;
+  color: #E86024;
+}
+
+.addBtn {
+  width: 100%;
+  padding: 16px;
+  border-radius: 16px;
+  background-color: #E86024;
+  color: #ffffff;
+  font-size: 16px;
+  font-weight: 800;
+  border: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  box-shadow: 0 6px 18px rgba(232, 96, 36, 0.25);
+  transition: transform 0.15s ease, background-color 0.2s;
+}
+
+.addBtn:active {
+  transform: scale(0.98);
+}
