@@ -3,7 +3,7 @@
 import React, { useState } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { ShoppingBag, Bell, User, Heart, Search, X } from "lucide-react";
+import { ShoppingBag, User, Heart, Search, X } from "lucide-react";
 import { useCart } from "@/context/CartContext";
 import { useWishlist } from "@/context/WishlistContext";
 import styles from "./Header.module.css";
@@ -144,10 +144,6 @@ export default function Header({ searchQuery, onSearchChange, showSearch = false
         >
           <ShoppingBag size={20} strokeWidth={1.8} className={styles.icon} />
           {mounted && cartCount > 0 && <span className={styles.cartBadge}>{cartCount}</span>}
-        </button>
-        <button className={styles.iconButton} aria-label="Notifications">
-          <Bell size={20} strokeWidth={1.8} className={styles.icon} />
-          <span className={styles.notificationBadge} />
         </button>
       </div>
     </header>

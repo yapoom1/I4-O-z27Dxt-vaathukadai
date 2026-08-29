@@ -36,7 +36,6 @@ export default function MobileCartPage() {
 
   const [checkoutCart, { loading: checkoutLoading }] = useMutation<any>(CHECKOUT_CART);
 
-  const [promoCode, setPromoCode] = useState("");
   const [isSelectingAddress, setIsSelectingAddress] = useState(false);
   const [paymentMode, setPaymentMode] = useState<"COD" | "UPI" | "CARD">("COD");
   const [isAddAddressOpen, setIsAddAddressOpen] = useState(false);
@@ -80,15 +79,7 @@ export default function MobileCartPage() {
     }
   };
 
-  const handleApplyPromo = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const success = await applyCoupon(promoCode);
-    if (success) {
-      alert(`Promo code ${promoCode.toUpperCase()} applied!`);
-    } else {
-      alert("Invalid code!");
-    }
-  };
+
 
   return (
     <MobileContainer>
@@ -173,39 +164,15 @@ export default function MobileCartPage() {
               ))}
             </div>
 
-            {/* Promo Code Input */}
-            <form onSubmit={handleApplyPromo} className={styles.promoForm}>
-              <input
-                type="text"
-                placeholder="Enter Discount code"
-                value={promoCode}
-                onChange={(e) => setPromoCode(e.target.value)}
-                className={styles.promoInput}
-              />
-              <button type="submit" className={styles.promoButton}>
-                Apply code
-              </button>
-            </form>
-
-            <div className={styles.couponsLinkContainer}>
-              <button
-                type="button"
-                className={styles.couponsLink}
-                onClick={() => router.push("/coupons")}
-              >
-                View Available Coupons
-              </button>
-            </div>
-
             {/* Price Breakdowns */}
             <div className={styles.pricingSummary} style={{ marginTop: "16px" }}>
               <div className={styles.summaryRow}>
                 <span>Item Subtotal:</span>
                 <span>₹{subtotal.toFixed(2)}</span>
               </div>
-              {appliedCoupon && (
+              {discountAmount > 0 && (
                 <div className={styles.summaryRow}>
-                  <span>Discount ({appliedCoupon}):</span>
+                  <span>Discount:</span>
                   <span>-₹{discountAmount.toFixed(2)}</span>
                 </div>
               )}

@@ -258,6 +258,24 @@
   opacity: 0.9;
 }
 
+.cancelBtn {
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 18px;
+  background-color: transparent;
+  color: #dc2626;
+  border: 1.5px solid rgba(220, 38, 38, 0.3);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.cancelBtn:hover {
+  background-color: rgba(220, 38, 38, 0.08);
+  border-color: #dc2626;
+}
+
 .emptyState {
   padding: 60px 0;
   text-align: center;

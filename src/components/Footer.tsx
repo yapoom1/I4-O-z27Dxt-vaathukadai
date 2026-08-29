@@ -31,7 +31,16 @@ export default function Footer() {
           <span className={styles.colTitle}>Quick Links</span>
           <ul className={styles.linkList}>
             <li>
-              <Link href="/" className={styles.link}>
+              <Link 
+                href="/#product-grid-section" 
+                className={styles.link}
+                onClick={() => {
+                  const el = document.getElementById("product-grid-section");
+                  if (el) {
+                    el.scrollIntoView({ behavior: "smooth" });
+                  }
+                }}
+              >
                 Home Menu
               </Link>
             </li>
@@ -41,8 +50,8 @@ export default function Footer() {
               </Link>
             </li>
             <li>
-              <Link href="/coupons" className={styles.link}>
-                Offers & Discounts
+              <Link href="/addresses" className={styles.link}>
+                Shipping Addresses
               </Link>
             </li>
           </ul>
@@ -76,13 +85,21 @@ export default function Footer() {
           <ul className={styles.contactList}>
             <li>
               <span className={styles.contactLabel}>Email:</span>
-              <a href="mailto:sandhiyaduckshop@gmail.com" className={styles.contactValue}>
+              <a 
+                href="mailto:sandhiyaduckshop@gmail.com?subject=Inquiry%20-%20VaathuKadai" 
+                className={styles.contactValue}
+                aria-label="Send email to sandhiyaduckshop@gmail.com"
+              >
                 sandhiyaduckshop@gmail.com
               </a>
             </li>
             <li>
               <span className={styles.contactLabel}>Phone:</span>
-              <a href="tel:+918300125550" className={styles.contactValue}>
+              <a 
+                href="tel:+918300125550" 
+                className={styles.contactValue}
+                aria-label="Call +91 8300125550"
+              >
                 +91 8300125550
               </a>
             </li>

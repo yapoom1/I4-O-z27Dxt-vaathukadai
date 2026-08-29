@@ -139,33 +139,20 @@ export default function PaymentGatewayModal({
       }
     }
 
-    setIsProcessing(true);
-    setProcessingStatus("Connecting to Payment Gateway...");
-
-    setTimeout(() => {
-      setProcessingStatus("Verifying card details with Bank...");
-    }, 1200);
-
-    setTimeout(() => {
-      setProcessingStatus("Payment Approved!");
-    }, 2400);
-
-    setTimeout(() => {
-      setIsProcessing(false);
-      if (mode === "UPI") {
-        const appName = upiOption === "APP" ? selectedApp : (upiOption === "ID" ? `UPI (${upiId})` : "UPI QR Code");
-        onSuccess({
-          paymentMethod: `Online UPI (${appName})`,
-          paymentDetail: `Ref #UPI-${Math.floor(100000 + Math.random() * 900000)}`
-        });
-      } else {
-        const last4 = cardNumber ? cardNumber.replace(/\s/g, "").slice(-4) : "4242";
-        onSuccess({
-          paymentMethod: `Credit / Debit Card (${cardName})`,
-          paymentDetail: `Card ending in •••• ${last4}`
-        });
-      }
-    }, 3200);
+    setIsProcessing(false);
+    if (mode === "UPI") {
+      const appName = upiOption === "APP" ? selectedApp : (upiOption === "ID" ? `UPI (${upiId})` : "UPI QR Code");
+      onSuccess({
+        paymentMethod: `Online UPI (${appName})`,
+        paymentDetail: `Ref #UPI-${Math.floor(100000 + Math.random() * 900000)}`
+      });
+    } else {
+      const last4 = cardNumber ? cardNumber.replace(/\s/g, "").slice(-4) : "4242";
+      onSuccess({
+        paymentMethod: `Credit / Debit Card (${cardName})`,
+        paymentDetail: `Card ending in •••• ${last4}`
+      });
+    }
   };
 
   return (

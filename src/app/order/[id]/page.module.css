@@ -298,43 +298,47 @@
 .priceSummary {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
+  margin-top: 4px;
 }
 
 .priceRow {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  width: 100%;
 }
 
 .priceLabel {
-  font-size: 13px;
+  font-size: 13.5px;
   font-weight: 500;
   color: var(--text-secondary);
 }
 
 .priceValue {
-  font-size: 13px;
-  font-weight: 750;
+  font-size: 14px;
+  font-weight: 700;
   color: var(--text-primary);
+  letter-spacing: 0.2px;
 }
 
 .totalRow {
-  border-top: 1px solid rgba(var(--black-rgb), 0.03);
-  padding-top: 12px;
-  margin-top: 4px;
+  border-top: 1px dashed rgba(var(--black-rgb), 0.12);
+  padding-top: 14px;
+  margin-top: 6px;
 }
 
 .totalLabel {
-  font-size: 14px;
-  font-weight: 750;
+  font-size: 15px;
+  font-weight: 800;
   color: var(--text-primary);
 }
 
 .totalValue {
-  font-size: 16px;
+  font-size: 17px;
   font-weight: 800;
-  color: var(--text-primary);
+  color: #0a4234;
+  letter-spacing: 0.2px;
 }
 
 @media (min-width: 768px) {

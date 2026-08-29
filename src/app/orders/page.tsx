@@ -6,9 +6,9 @@ import Image from "next/image";
 import MobileContainer from "@/components/MobileContainer";
 import BottomNav from "@/components/BottomNav";
 import { ChevronLeft, ShoppingBag } from "lucide-react";
-import { OrderDetails, mapApiOrderToDetails } from "@/lib/orderHelper";
-import { useQuery } from "@apollo/client/react";
-import { GET_MY_ORDERS } from "@/lib/queries";
+import { OrderDetails, mapApiOrderToDetails, cancelOrderInStorage } from "@/lib/orderHelper";
+import { useQuery, useMutation } from "@apollo/client/react";
+import { GET_MY_ORDERS, UPDATE_ORDER_DELIVERY_STATUS } from "@/lib/queries";
 import styles from "./page.module.css";
 
 interface OrderItem {
@@ -22,7 +22,7 @@ interface OrderItem {
 interface OrderData {
   id: string;
   date: string;
-  status: "In Transit" | "Delivered" | "Cancelled";
+  status: string;
   total: string;
   items: OrderItem[];
   statusMessage?: string;
@@ -39,6 +39,52 @@ export default function MyOrdersPage() {
     fetchPolicy: "network-only"
   });
 
+  const [updateDeliveryStatus] = useMutation<any>(UPDATE_ORDER_DELIVERY_STATUS);
+
+  const handleCancelOrder = async (orderId: string, e: React.MouseEvent) => {
+    e.stopPropagation();
+    const confirmed = window.confirm("Are you sure you want to cancel this order?");
+    if (!confirmed) return;
+
+    // 1. Try DB Mutation if UUID
+    const isUuid = typeof orderId === "string" && /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/.test(orderId);
+    if (isUuid) {
+      try {
+        await updateDeliveryStatus({
+          variables: {
+            orderId,
+            status: "CANCELLED"
+          }
+        });
+      } catch (err) {
+        console.warn("Backend cancel order note:", err);
+      }
+    }
+
+    // 2. Update local storage
+    cancelOrderInStorage(orderId);
+
+    // 3. Optimistic UI update
+    setOrders((prev) =>
+      prev.map((o) =>
+        o.id === orderId
+          ? {
+              ...o,
+              status: "Cancelled",
+              statusMessage: "Order cancelled",
+              actionText: "View Details"
+            }
+          : o
+      )
+    );
+
+    try {
+      await refetch();
+    } catch (err) {}
+
+    alert("Your order has been cancelled successfully.");
+  };
+
   useEffect(() => {
     let combined: OrderData[] = [];
 
@@ -49,13 +95,13 @@ export default function MyOrdersPage() {
         return {
           id: details.id,
           date: details.date,
-          status: details.status as any,
+          status: details.status,
           total: details.total,
           statusMessage: details.status === "Delivered" 
             ? "Delivered successfully" 
             : details.status === "Cancelled" 
             ? "Order cancelled" 
-            : "Order confirmed & local street delivery in progress",
+            : "Order confirmed & food preparation in progress",
           actionText: "Track Order",
           items: details.items
         };
@@ -70,9 +116,9 @@ export default function MyOrdersPage() {
         const localMapped: OrderData[] = savedOrders.map((o) => ({
           id: o.id,
           date: o.date,
-          status: o.status === "Delivered" ? "Delivered" : (o.status === "Cancelled" ? "Cancelled" : "In Transit"),
+          status: o.status || "In Transit",
           total: o.total,
-          statusMessage: o.status === "Cancelled" ? "Order cancelled" : "Order processing & local street delivery in progress",
+          statusMessage: o.status === "Cancelled" ? "Order cancelled" : "Order processing & delivery in progress",
           actionText: "Track Order",
           items: o.items
         }));
@@ -93,15 +139,19 @@ export default function MyOrdersPage() {
   }, [data]);
 
   const filteredOrders = orders.filter((order) => {
-    if (activeTab === "Active") return order.status === "In Transit";
-    if (activeTab === "Completed") return order.status === "Delivered";
-    return order.status === "Cancelled";
+    const isCompleted = order.status === "Delivered";
+    const isCancelled = order.status === "Cancelled";
+    const isActive = !isCompleted && !isCancelled;
+
+    if (activeTab === "Active") return isActive;
+    if (activeTab === "Completed") return isCompleted;
+    return isCancelled;
   });
 
   const getStatusClass = (status: string) => {
-    if (status === "In Transit") return styles.badgeTransit;
     if (status === "Delivered") return styles.badgeDelivered;
-    return styles.badgeCancelled;
+    if (status === "Cancelled") return styles.badgeCancelled;
+    return styles.badgeTransit;
   };
 
   return (
@@ -202,16 +252,27 @@ export default function MyOrdersPage() {
                     <span className={styles.totalLabel}>Total Amount</span>
                     <span className={styles.totalValue}>{order.total}</span>
                   </div>
-                  <button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      alert(`${order.actionText} clicked for ${order.id}`);
-                    }}
-                    className={styles.actionBtn}
-                    type="button"
-                  >
-                    {order.actionText}
-                  </button>
+                  <div style={{ display: "flex", gap: "8px", alignItems: "center" }}>
+                    {order.status !== "Delivered" && order.status !== "Cancelled" && (
+                      <button
+                        onClick={(e) => handleCancelOrder(order.id, e)}
+                        className={styles.cancelBtn}
+                        type="button"
+                      >
+                        Cancel Order
+                      </button>
+                    )}
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        router.push(`/order/${order.id}`);
+                      }}
+                      className={styles.actionBtn}
+                      type="button"
+                    >
+                      {order.actionText}
+                    </button>
+                  </div>
                 </div>
 
               </div>

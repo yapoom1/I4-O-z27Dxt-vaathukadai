@@ -3,10 +3,10 @@
 import React, { useState } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { ChevronLeft, MapPin, Banknote, ShieldCheck, CheckCircle2, Loader2, ArrowRight } from "lucide-react";
+import { ChevronLeft, MapPin, Banknote, ShieldCheck, CheckCircle2, Loader2, ArrowRight, Pencil, Trash2 } from "lucide-react";
 import MobileContainer from "@/components/MobileContainer";
 import BottomNav from "@/components/BottomNav";
-import { useCart } from "@/context/CartContext";
+import { useCart, Address } from "@/context/CartContext";
 import { useMutation } from "@apollo/client/react";
 import { CHECKOUT_CART, INITIATE_CART_PAYMENT, RECORD_PAYMENT, VERIFY_CART_PAYMENT } from "@/lib/queries";
 import { saveOrderToLocalStorage } from "@/lib/orderHelper";
@@ -25,6 +25,7 @@ export default function CheckoutPage() {
     addresses,
     selectedAddressId,
     selectAddress,
+    deleteAddress,
     clearCart,
     user,
     isLoggedIn,
@@ -40,8 +41,8 @@ export default function CheckoutPage() {
   }, [isLoggedIn, router, setLoginModalOpen]);
 
   const [paymentMode, setPaymentMode] = useState<"COD" | "RAZORPAY">("RAZORPAY");
-  const [isSelectingAddress, setIsSelectingAddress] = useState(false);
   const [isAddAddressOpen, setIsAddAddressOpen] = useState(false);
+  const [addressToEdit, setAddressToEdit] = useState<Address | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
 
   const [checkoutCartMut] = useMutation<any>(CHECKOUT_CART);
@@ -64,6 +65,14 @@ export default function CheckoutPage() {
     if (cartItems.length === 0) {
       alert("Your cart is empty!");
       return;
+    }
+
+    if (selectedAddress?.pincode) {
+      const cleanPin = selectedAddress.pincode.replace(/\D/g, "");
+      if (cleanPin.length === 6 && !cleanPin.startsWith("637")) {
+        alert("Delivery is not available for this location");
+        return;
+      }
     }
 
     setIsProcessing(true);
@@ -237,46 +246,80 @@ export default function CheckoutPage() {
                 <span className={styles.sectionTitle}>
                   <MapPin size={18} color="#E86024" /> Delivery Address
                 </span>
-                <div style={{ display: "flex", gap: "8px" }}>
-                  <button className={styles.btnAction} onClick={() => setIsAddAddressOpen(true)}>
-                    + Add New
-                  </button>
-                  {addresses.length > 0 && (
-                    <button className={styles.btnAction} onClick={() => setIsSelectingAddress(!isSelectingAddress)}>
-                      {isSelectingAddress ? "Cancel" : "Change"}
-                    </button>
-                  )}
-                </div>
+                <button className={styles.btnAction} onClick={() => { setAddressToEdit(null); setIsAddAddressOpen(true); }}>
+                  + Add New
+                </button>
               </div>
 
-              {selectedAddress && (
-                <div className={styles.addressBox}>
-                  <span className={styles.addressName}>{selectedAddress.name}</span>
-                  <p className={styles.addressText}>{selectedAddress.street}</p>
-                  <p className={styles.addressText}>{selectedAddress.cityState}</p>
-                  <p className={styles.addressPhone}>Phone: {selectedAddress.phone}</p>
+              {addresses.length === 0 ? (
+                <div style={{ padding: "16px", borderRadius: "12px", border: "1px dashed var(--input-bg)", textAlign: "center" }}>
+                  <p style={{ fontSize: "12px", color: "var(--text-secondary)", margin: "0 0 8px 0" }}>No delivery address saved yet.</p>
+                  <button
+                    type="button"
+                    onClick={() => { setAddressToEdit(null); setIsAddAddressOpen(true); }}
+                    style={{ background: "#E86024", color: "#fff", padding: "8px 16px", borderRadius: "8px", border: "none", fontSize: "12px", fontWeight: 700, cursor: "pointer" }}
+                  >
+                    + Add New Address
+                  </button>
                 </div>
-              )}
-
-              {isSelectingAddress && (
-                <div style={{ marginTop: 12, display: "flex", flexDirection: "column", gap: 8 }}>
-                  {addresses.map((addr) => (
-                    <div
-                      key={addr.id}
-                      className={styles.addressBox}
-                      style={{ cursor: "pointer", border: addr.id === selectedAddress?.id ? "2px solid #E86024" : "1px solid var(--input-bg)" }}
-                      onClick={() => {
-                        selectAddress(addr.id);
-                        setIsSelectingAddress(false);
-                      }}
-                    >
-                      <div style={{ display: "flex", justifyContent: "space-between" }}>
-                        <span className={styles.addressName}>{addr.name}</span>
-                        {addr.id === selectedAddress?.id && <CheckCircle2 size={16} color="#E86024" />}
+              ) : (
+                <div style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: 8 }}>
+                  {addresses.map((addr) => {
+                    const isSelected = addr.id === selectedAddress?.id;
+                    return (
+                      <div
+                        key={addr.id}
+                        className={styles.addressBox}
+                        style={{
+                          cursor: "pointer",
+                          border: isSelected ? "2px solid #E86024" : "1px solid var(--input-bg)",
+                          backgroundColor: isSelected ? "rgba(232, 96, 36, 0.04)" : "var(--card-bg)",
+                          transition: "all 0.15s ease"
+                        }}
+                        onClick={() => selectAddress(addr.id)}
+                      >
+                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 4 }}>
+                          <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                            <span className={styles.addressName}>{addr.name}</span>
+                            {addr.isDefault && (
+                              <span style={{ fontSize: "10px", fontWeight: 700, backgroundColor: "var(--input-bg)", color: "var(--text-secondary)", padding: "2px 6px", borderRadius: 4 }}>Default</span>
+                            )}
+                            {isSelected && (
+                              <span style={{ fontSize: "10px", fontWeight: 800, backgroundColor: "#E86024", color: "#fff", padding: "2px 6px", borderRadius: 4 }}>Selected</span>
+                            )}
+                          </div>
+                          <div style={{ display: "flex", alignItems: "center", gap: 8 }} onClick={(e) => e.stopPropagation()}>
+                            <button
+                              type="button"
+                              className={styles.btnAction}
+                              style={{ display: "inline-flex", alignItems: "center", gap: "4px" }}
+                              onClick={() => {
+                                setAddressToEdit(addr);
+                                setIsAddAddressOpen(true);
+                              }}
+                            >
+                              <Pencil size={13} /> Edit
+                            </button>
+                            <button
+                              type="button"
+                              className={styles.btnAction}
+                              style={{ display: "inline-flex", alignItems: "center", gap: "4px", color: "var(--error)" }}
+                              onClick={() => {
+                                if (window.confirm("Are you sure you want to delete this address?")) {
+                                  deleteAddress(addr.id);
+                                }
+                              }}
+                            >
+                              <Trash2 size={13} /> Delete
+                            </button>
+                          </div>
+                        </div>
+                        <p className={styles.addressText}>{addr.street}</p>
+                        {addr.cityState && <p className={styles.addressText}>{addr.cityState}</p>}
+                        <p className={styles.addressPhone}>Phone: {addr.phone}</p>
                       </div>
-                      <p className={styles.addressText}>{addr.street}, {addr.cityState}</p>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
             </div>
@@ -356,9 +399,9 @@ export default function CheckoutPage() {
                   <span>Item Subtotal</span>
                   <span>₹{subtotal.toFixed(2)}</span>
                 </div>
-                {appliedCoupon && (
+                {discountAmount > 0 && (
                   <div className={styles.billRow}>
-                    <span>Coupon Discount ({appliedCoupon})</span>
+                    <span>Discount</span>
                     <span>-₹{discountAmount.toFixed(2)}</span>
                   </div>
                 )}
@@ -392,7 +435,14 @@ export default function CheckoutPage() {
         </div>
       </main>
 
-      <AddAddressModal isOpen={isAddAddressOpen} onClose={() => setIsAddAddressOpen(false)} />
+      <AddAddressModal
+        isOpen={isAddAddressOpen}
+        onClose={() => {
+          setIsAddAddressOpen(false);
+          setAddressToEdit(null);
+        }}
+        addressToEdit={addressToEdit}
+      />
       <BottomNav />
     </MobileContainer>
   );

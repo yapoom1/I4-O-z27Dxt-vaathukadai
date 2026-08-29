@@ -27,33 +27,11 @@ interface SavedPayment {
 export default function PaymentMethodsPage() {
   const router = useRouter();
 
-  const [methods, setMethods] = useState<SavedPayment[]>([
-    {
-      id: "1",
-      type: "UPI",
-      title: "Google Pay (GPay)",
-      subtitle: "user@okaxis",
-      isDefault: true,
-    },
-    {
-      id: "2",
-      type: "UPI",
-      title: "PhonePe UPI",
-      subtitle: "8300125550@ybl",
-    },
-    {
-      id: "3",
-      type: "CARD",
-      title: "HDFC Credit Card",
-      subtitle: "•••• •••• •••• 4242",
-    },
-    {
-      id: "4",
-      type: "COD",
-      title: "Cash on Delivery",
-      subtitle: "Pay cash upon food arrival",
-    },
-  ]);
+  React.useEffect(() => {
+    router.replace("/profile");
+  }, [router]);
+
+  const [methods, setMethods] = useState<SavedPayment[]>([]);
 
   const [newUpiId, setNewUpiId] = useState("");
   const [showAddUpi, setShowAddUpi] = useState(false);
@@ -143,39 +121,45 @@ export default function PaymentMethodsPage() {
 
         {/* Payment Methods List */}
         <div className={styles.list}>
-          {methods.map((item) => (
-            <div
-              key={item.id}
-              className={`${styles.card} ${item.isDefault ? styles.cardDefault : ""}`}
-              onClick={() => handleSetDefault(item.id)}
-            >
-              <div className={styles.iconBadge}>
-                {item.type === "UPI" && <Smartphone size={20} color="#e63946" />}
-                {item.type === "CARD" && <CreditCard size={20} color="#e63946" />}
-                {item.type === "COD" && <Banknote size={20} color="#e63946" />}
-              </div>
-
-              <div className={styles.cardDetails}>
-                <div className={styles.cardTitleRow}>
-                  <h4 className={styles.cardTitle}>{item.title}</h4>
-                  {item.isDefault && <span className={styles.defaultBadge}>Default</span>}
+          {methods.length > 0 ? (
+            methods.map((item) => (
+              <div
+                key={item.id}
+                className={`${styles.card} ${item.isDefault ? styles.cardDefault : ""}`}
+                onClick={() => handleSetDefault(item.id)}
+              >
+                <div className={styles.iconBadge}>
+                  {item.type === "UPI" && <Smartphone size={20} color="#e63946" />}
+                  {item.type === "CARD" && <CreditCard size={20} color="#e63946" />}
+                  {item.type === "COD" && <Banknote size={20} color="#e63946" />}
                 </div>
-                <p className={styles.cardSub}>{item.subtitle}</p>
-              </div>
 
-              <div className={styles.actionRow} onClick={(e) => e.stopPropagation()}>
-                {item.type !== "COD" && (
-                  <button
-                    onClick={() => handleDelete(item.id)}
-                    className={styles.deleteBtn}
-                    aria-label="Delete"
-                  >
-                    <Trash2 size={16} color="#999" />
-                  </button>
-                )}
+                <div className={styles.cardDetails}>
+                  <div className={styles.cardTitleRow}>
+                    <h4 className={styles.cardTitle}>{item.title}</h4>
+                    {item.isDefault && <span className={styles.defaultBadge}>Default</span>}
+                  </div>
+                  <p className={styles.cardSub}>{item.subtitle}</p>
+                </div>
+
+                <div className={styles.actionRow} onClick={(e) => e.stopPropagation()}>
+                  {item.type !== "COD" && (
+                    <button
+                      onClick={() => handleDelete(item.id)}
+                      className={styles.deleteBtn}
+                      aria-label="Delete"
+                    >
+                      <Trash2 size={16} color="#999" />
+                    </button>
+                  )}
+                </div>
               </div>
-            </div>
-          ))}
+            ))
+          ) : (
+            <p style={{ textAlign: "center", padding: "40px 20px", color: "var(--text-secondary)", fontSize: "14px" }}>
+              No payment methods saved. Click "+ Add" to save a UPI ID.
+            </p>
+          )}
         </div>
       </main>
 

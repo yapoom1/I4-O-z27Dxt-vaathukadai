@@ -8,7 +8,6 @@ import BottomNav from "@/components/BottomNav";
 import { useCart } from "@/context/CartContext";
 import {
   ChevronLeft,
-  Bell,
   ChevronRight,
   ShoppingBag,
   MapPin,
@@ -28,9 +27,32 @@ interface MenuItem {
   isRed?: boolean;
 }
 
+import { useWishlist } from "@/context/WishlistContext";
+import { useQuery } from "@apollo/client/react";
+import { GET_MY_ORDERS } from "@/lib/queries";
+
 export default function ProfilePage() {
   const router = useRouter();
   const { isLoggedIn, user, logout, setLoginModalOpen } = useCart();
+  const { wishlistCount } = useWishlist();
+  const { data: ordersData } = useQuery<any>(GET_MY_ORDERS, { 
+    skip: !isLoggedIn,
+    fetchPolicy: "network-only",
+    errorPolicy: "ignore"
+  });
+
+  const [ordersCount, setOrdersCount] = React.useState(0);
+
+  React.useEffect(() => {
+    let count = ordersData?.myOrders?.length || 0;
+    try {
+      const savedOrders = JSON.parse(localStorage.getItem("placed_orders") || "[]");
+      const dbIds = new Set((ordersData?.myOrders || []).map((o: any) => o.id));
+      const localOnly = savedOrders.filter((o: any) => !dbIds.has(o.id)).length;
+      count += localOnly;
+    } catch (e) {}
+    setOrdersCount(count);
+  }, [ordersData]);
 
   const menuItems: MenuItem[] = [
     {
@@ -42,17 +64,6 @@ export default function ProfilePage() {
       id: "shipping",
       label: "Shipping Addresses",
       icon: <MapPin size={20} strokeWidth={1.8} />,
-    },
-    {
-      id: "payment",
-      label: "Payment Methods",
-      icon: <CreditCard size={20} strokeWidth={1.8} />,
-    },
-    {
-      id: "promos",
-      label: "Promo Codes",
-      icon: <Tag size={20} strokeWidth={1.8} />,
-      badge: "1 Active",
     },
     {
       id: "settings",
@@ -79,9 +90,7 @@ export default function ProfilePage() {
           <ChevronLeft size={22} strokeWidth={1.8} className={styles.icon} />
         </button>
         <h2 className={styles.title}>My Profile</h2>
-        <button className={styles.iconButton} aria-label="Notifications">
-          <Bell size={22} strokeWidth={1.8} className={styles.icon} />
-        </button>
+        <div style={{ width: 42 }} />
       </header>
 
       <main className={styles.mainContent}>
@@ -93,7 +102,7 @@ export default function ProfilePage() {
             </div>
             <h3 className={styles.loggedOutTitle}>Sign in to your account</h3>
             <p className={styles.loggedOutText}>
-              Track your orders, manage shipping addresses, and use exclusive coupons.
+              Track your orders and manage your shipping addresses.
             </p>
             <button 
               type="button" 
@@ -133,16 +142,12 @@ export default function ProfilePage() {
               {/* Statistics */}
               <div className={styles.statsRow}>
                 <div className={styles.statBox}>
-                  <span className={styles.statValue}>12</span>
+                  <span className={styles.statValue}>{ordersCount}</span>
                   <span className={styles.statLabel}>Orders</span>
                 </div>
                 <div className={styles.statBox}>
-                  <span className={styles.statValue}>8</span>
+                  <span className={styles.statValue}>{wishlistCount}</span>
                   <span className={styles.statLabel}>Favorites</span>
-                </div>
-                <div className={styles.statBox}>
-                  <span className={styles.statValue}>3</span>
-                  <span className={styles.statLabel}>Coupons</span>
                 </div>
               </div>
             </div>
@@ -159,10 +164,6 @@ export default function ProfilePage() {
                         router.push("/orders");
                       } else if (item.id === "shipping") {
                         router.push("/addresses");
-                      } else if (item.id === "payment") {
-                        router.push("/payments");
-                      } else if (item.id === "promos") {
-                        router.push("/coupons");
                       } else if (item.id === "settings") {
                         router.push("/settings");
                       } else if (item.id === "logout") {

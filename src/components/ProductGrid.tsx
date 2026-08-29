@@ -151,6 +151,8 @@ export default function ProductGrid({
 }: ProductGridProps) {
   const { data, loading, error } = useQuery<any>(GET_PRODUCTS, {
     skip: !!products && products.length > 0,
+    fetchPolicy: "network-only",
+    errorPolicy: "ignore"
   });
 
   const rawProducts: Product[] = (products && products.length > 0)

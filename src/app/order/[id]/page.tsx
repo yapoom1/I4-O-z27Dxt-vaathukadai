@@ -6,10 +6,10 @@ import Image from "next/image";
 import MobileContainer from "@/components/MobileContainer";
 import BottomNav from "@/components/BottomNav";
 import { useCart } from "@/context/CartContext";
-import { ChevronLeft, HelpCircle, Check, MapPin, CreditCard, RotateCcw, Clock } from "lucide-react";
+import { ChevronLeft, HelpCircle, Check, MapPin, CreditCard, RotateCcw, Clock, Receipt } from "lucide-react";
 import { OrderDetails, mapApiOrderToDetails, cancelOrderInStorage, calculateOrderETA } from "@/lib/orderHelper";
-import { useQuery } from "@apollo/client/react";
-import { GET_ORDER_BY_ID } from "@/lib/queries";
+import { useQuery, useMutation } from "@apollo/client/react";
+import { GET_ORDER_BY_ID, UPDATE_ORDER_DELIVERY_STATUS } from "@/lib/queries";
 import styles from "./page.module.css";
 
 interface PageProps {
@@ -20,10 +20,11 @@ export default function OrderDetailsPage({ params }: PageProps) {
   const router = useRouter();
   const resolvedParams = React.use(params);
   const id = resolvedParams.id;
-  const { addToCart, setSidebarOpen } = useCart();
+  const { addToCart, setSidebarOpen, addresses, user } = useCart();
 
   const [order, setOrder] = useState<OrderDetails | null>(null);
   const [nowTick, setNowTick] = useState<number>(Date.now());
+  const [updateDeliveryStatus] = useMutation<any>(UPDATE_ORDER_DELIVERY_STATUS);
 
   // Real-time backend live polling every 5 seconds
   const { data } = useQuery<any>(GET_ORDER_BY_ID, {
@@ -53,50 +54,30 @@ export default function OrderDetailsPage({ params }: PageProps) {
       const found = savedOrders.find((o) => o.id === id);
 
       if (found) {
+        // If legacy mock address was saved in this order, dynamically replace with real address
+        if (
+          found.address.street === "Main St, Sector 4" || 
+          found.address.cityState === "Chennai, Tamil Nadu 600001" ||
+          found.address.phone === "+91 8300125550"
+        ) {
+          try {
+            const savedAddresses = JSON.parse(localStorage.getItem("vaathukadai_addresses") || "[]");
+            const def = savedAddresses.find((a: any) => a.isDefault) || savedAddresses[0];
+            if (def) {
+              found.address.name = def.name || found.address.name;
+              found.address.street = def.street || "";
+              found.address.cityState = def.cityState || [def.district, def.state, def.pincode].filter(Boolean).join(", ");
+              found.address.phone = def.phone || localStorage.getItem("user_phone") || "";
+            }
+          } catch (e) {}
+        }
         setOrder(found);
       } else {
-        const now = new Date();
-        const dateStr = now.toLocaleDateString("en-US", { month: "short", day: "2-digit", year: "numeric" });
-        const timeStr = now.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" });
-
-        setOrder({
-          id,
-          date: dateStr,
-          time: timeStr,
-          status: "Order Placed",
-          subtotal: "₹180.00",
-          shipping: "₹15.00",
-          total: "₹195.00",
-          address: {
-            name: "Customer",
-            street: "Local Street Address",
-            cityState: "Tamil Nadu, IN 600001",
-            phone: "+91 8300125550"
-          },
-          payment: {
-            type: "Cash on Delivery (COD)",
-            cardNo: "Local Street Delivery"
-          },
-          steps: [
-            { title: "Order Placed", time: `${dateStr}, ${timeStr}`, completed: true, active: true },
-            { title: "Kitchen Confirmed", time: "Awaiting acceptance", completed: false },
-            { title: "Preparing Food", completed: false },
-            { title: "Out for Local Delivery", completed: false },
-            { title: "Delivered", completed: false }
-          ],
-          items: [
-            {
-              name: "Traditional Dish",
-              price: "₹180.00",
-              image: "/images/placeholder.png",
-              size: "Standard",
-              quantity: 1
-            }
-          ]
-        });
+        setOrder(null);
       }
     } catch (e) {
       console.error(e);
+      setOrder(null);
     }
   }, [id, data]);
 
@@ -122,10 +103,24 @@ export default function OrderDetailsPage({ params }: PageProps) {
     router.push("/cart");
   };
 
-  const handleCancelOrder = () => {
+  const handleCancelOrder = async () => {
     if (!order) return;
     const confirmCancel = window.confirm("Are you sure you want to cancel this food order?");
     if (!confirmCancel) return;
+
+    const isUuid = typeof order.id === "string" && /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/.test(order.id);
+    if (isUuid) {
+      try {
+        await updateDeliveryStatus({
+          variables: {
+            orderId: order.id,
+            status: "CANCELLED"
+          }
+        });
+      } catch (err) {
+        console.warn("Backend cancel order note:", err);
+      }
+    }
 
     cancelOrderInStorage(order.id);
     setOrder((prev) => {
@@ -144,7 +139,30 @@ export default function OrderDetailsPage({ params }: PageProps) {
     alert("Your order has been cancelled successfully.");
   };
 
-  if (!order) return null;
+  if (!order) {
+    return (
+      <MobileContainer>
+        <header className={styles.header}>
+          <button onClick={() => router.push("/orders")} className={styles.iconButton} aria-label="Go back">
+            <ChevronLeft size={22} />
+          </button>
+          <h2 className={styles.title}>Order Details</h2>
+          <div style={{ width: 32 }} />
+        </header>
+        <main className={styles.mainContent} style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", minHeight: "60vh" }}>
+          <p style={{ fontSize: "16px", fontWeight: 700, color: "var(--text-primary)" }}>Order Not Found</p>
+          <p style={{ fontSize: "13px", color: "var(--text-secondary)", marginTop: "4px" }}>We couldn't locate this order in your account history.</p>
+          <button
+            onClick={() => router.push("/orders")}
+            style={{ marginTop: "16px", padding: "10px 20px", borderRadius: "12px", backgroundColor: "#0a4234", color: "#fff", border: "none", fontWeight: 700, cursor: "pointer" }}
+          >
+            View My Orders
+          </button>
+        </main>
+        <BottomNav />
+      </MobileContainer>
+    );
+  }
 
   // Compute live ETA using order creation time and latest status
   const dynamicEta = calculateOrderETA(data?.order?.createdAt || order.date, data?.order?.orderStatus || order.status);
@@ -301,34 +319,76 @@ export default function OrderDetailsPage({ params }: PageProps) {
           {/* Right Column - Address, Payments, Financial details */}
           <div className={styles.rightCol}>
             {/* Delivery address */}
-            <div className={styles.card}>
-              <div className={styles.sectionHeader}>
-                <MapPin size={18} strokeWidth={2} className={styles.sectionIcon} />
-                <h3 className={styles.cardTitleInline}>Shipping Address</h3>
-              </div>
-              <div className={styles.addressMeta}>
-                <h4 className={styles.addressName}>{order.address.name}</h4>
-                <p className={styles.addressText}>{order.address.street}</p>
-                <p className={styles.addressText}>{order.address.cityState}</p>
-                <p className={styles.addressPhone}>Phone: {order.address.phone}</p>
-              </div>
-            </div>
+            {(() => {
+              const activeAddr = addresses.find(a => a.isDefault) || addresses[0];
+              const displayAddressName = (order.address.name && order.address.name !== "Customer") 
+                ? order.address.name 
+                : (activeAddr?.name || user?.name || "Customer");
+              const displayAddressStreet = order.address.street || activeAddr?.street || "";
+              const displayAddressCityState = order.address.cityState || activeAddr?.cityState || (activeAddr ? [activeAddr.district, activeAddr.state, activeAddr.pincode].filter(Boolean).join(", ") : "");
+              const displayAddressPhone = order.address.phone || activeAddr?.phone || user?.phone || "";
 
-            {/* Payment method */}
-            <div className={styles.card}>
-              <div className={styles.sectionHeader}>
-                <CreditCard size={18} strokeWidth={2} className={styles.sectionIcon} />
-                <h3 className={styles.cardTitleInline}>Payment Method</h3>
-              </div>
-              <div className={styles.paymentMeta}>
-                <span className={styles.cardType}>{order.payment.type}</span>
-                <span className={styles.cardNo}>{order.payment.cardNo}</span>
-              </div>
-            </div>
+              const isOrderPaid = (data?.order?.paymentStatus || "").toUpperCase() === "PAID" ||
+                                  (data?.order?.paymentStatus || "").toUpperCase() === "SUCCESS" ||
+                                  order.payment.type.toLowerCase() === "paid";
+
+              const paymentMethodDisplay = (data?.order?.payments?.[0]?.paymentMethod || order.payment.cardNo || "").toLowerCase().includes("razorpay")
+                ? "Razorpay Online Payment"
+                : "Cash on Delivery (COD)";
+
+              return (
+                <>
+                  <div className={styles.card}>
+                    <div className={styles.sectionHeader}>
+                      <MapPin size={18} strokeWidth={2} className={styles.sectionIcon} />
+                      <h3 className={styles.cardTitleInline}>Shipping Address</h3>
+                    </div>
+                    <div className={styles.addressMeta}>
+                      <h4 className={styles.addressName}>{displayAddressName}</h4>
+                      {displayAddressStreet && <p className={styles.addressText}>{displayAddressStreet}</p>}
+                      {displayAddressCityState && <p className={styles.addressText}>{displayAddressCityState}</p>}
+                      {displayAddressPhone && <p className={styles.addressPhone}>Phone: {displayAddressPhone}</p>}
+                    </div>
+                  </div>
+
+                  {/* Payment Status Card */}
+                  <div className={styles.card}>
+                    <div className={styles.sectionHeader}>
+                      <CreditCard size={18} strokeWidth={2} className={styles.sectionIcon} />
+                      <h3 className={styles.cardTitleInline}>Payment Status</h3>
+                    </div>
+                    <div className={styles.paymentMeta} style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                      <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                        <span 
+                          style={{
+                            padding: "4px 14px",
+                            borderRadius: "20px",
+                            fontSize: "13px",
+                            fontWeight: 800,
+                            backgroundColor: isOrderPaid ? "#dcfce7" : "#fef3c7",
+                            color: isOrderPaid ? "#16a34a" : "#d97706",
+                            border: isOrderPaid ? "1px solid #bbf7d0" : "1px solid #fde68a",
+                            display: "inline-block"
+                          }}
+                        >
+                          {isOrderPaid ? "Paid" : "Unpaid"}
+                        </span>
+                      </div>
+                      <span className={styles.cardNo} style={{ fontSize: "13px", color: "var(--text-secondary)", fontWeight: 600 }}>
+                        {paymentMethodDisplay}
+                      </span>
+                    </div>
+                  </div>
+                </>
+              );
+            })()}
 
             {/* Cost breakdown */}
             <div className={styles.card}>
-              <h3 className={styles.cardTitle}>Price Details</h3>
+              <div className={styles.sectionHeader}>
+                <Receipt size={18} strokeWidth={2} className={styles.sectionIcon} />
+                <h3 className={styles.cardTitleInline}>Price Details</h3>
+              </div>
               <div className={styles.priceSummary}>
                 <div className={styles.priceRow}>
                   <span className={styles.priceLabel}>Subtotal</span>

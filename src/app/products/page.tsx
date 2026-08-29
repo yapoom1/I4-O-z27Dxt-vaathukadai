@@ -34,7 +34,10 @@ function ProductsContent() {
     }
   }, [catParam, searchParam]);
 
-  const { data, loading, error } = useQuery<any>(GET_PRODUCTS);
+  const { data, loading, error } = useQuery<any>(GET_PRODUCTS, {
+    fetchPolicy: "network-only",
+    errorPolicy: "ignore"
+  });
   const products: Product[] = filterAndDeduplicateProducts(data?.products || []);
 
   return (

@@ -1,16 +1,19 @@
 "use client";
 
-import React, { createContext, useContext, useState, useEffect } from "react";
+import React, { createContext, useContext, useState, useEffect, useMemo } from "react";
 import { useQuery, useMutation, useApolloClient } from "@apollo/client/react";
 import { 
   GET_ME, 
+  UPDATE_ME,
   GET_MY_CART, 
   GET_MY_ADDRESSES, 
   ADD_TO_CART, 
   UPDATE_CART_ITEM, 
   REMOVE_FROM_CART, 
   APPLY_COUPON_TO_CART,
-  CREATE_USER_ADDRESS
+  CREATE_USER_ADDRESS,
+  UPDATE_USER_ADDRESS,
+  DELETE_USER_ADDRESS
 } from "@/lib/queries";
 import { getProductPrice } from "@/lib/portionHelper";
 import { extractProductImage } from "@/lib/imageHelper";
@@ -31,8 +34,12 @@ export interface Address {
   id: string;
   name: string;
   street: string;
-  cityState: string;
-  country: string;
+  addressLine2?: string;
+  district: string;
+  state: string;
+  pincode: string;
+  cityState?: string;
+  country?: string;
   phone: string;
   isDefault: boolean;
 }
@@ -64,6 +71,7 @@ interface CartContextType {
   selectedAddressId: string | null;
   selectAddress: (id: string) => void;
   addAddress: (address: Omit<Address, "id" | "isDefault"> & { isDefault?: boolean }) => void;
+  updateAddress: (id: string, address: Omit<Address, "id">) => void;
   deleteAddress: (id: string) => void;
   setAddressAsDefault: (id: string) => void;
   
@@ -72,6 +80,7 @@ interface CartContextType {
   user: UserProfile | null;
   login: (userData: any) => void;
   logout: () => void;
+  updateUserProfile: (profile: Partial<UserProfile>) => Promise<boolean>;
   isLoginModalOpen: boolean;
   setLoginModalOpen: (open: boolean) => void;
 }
@@ -89,45 +98,102 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   // Queries
-  const { data: meData } = useQuery<any>(GET_ME, { skip: !isLoggedIn });
+  const { data: meData, refetch: refetchMe } = useQuery<any>(GET_ME, { skip: !isLoggedIn });
   const { data: cartData, refetch: refetchCart } = useQuery<any>(GET_MY_CART, { skip: !isLoggedIn });
-  const { data: addressesData, refetch: refetchAddresses } = useQuery<any>(GET_MY_ADDRESSES, { skip: !isLoggedIn });
+  const { data: addressesData, refetch: refetchAddresses } = useQuery<any>(GET_MY_ADDRESSES, { skip: !isLoggedIn, fetchPolicy: "network-only" });
 
   // Mutations
+  const [updateMeMut] = useMutation<any>(UPDATE_ME);
   const [addToCartMut] = useMutation<any>(ADD_TO_CART);
   const [updateCartItemMut] = useMutation<any>(UPDATE_CART_ITEM);
   const [removeFromCartMut] = useMutation<any>(REMOVE_FROM_CART);
   const [applyCouponMut] = useMutation<any>(APPLY_COUPON_TO_CART);
   const [createAddressMut] = useMutation<any>(CREATE_USER_ADDRESS);
+  const [updateAddressMut] = useMutation<any>(UPDATE_USER_ADDRESS);
+  const [deleteAddressMut] = useMutation<any>(DELETE_USER_ADDRESS);
 
   const [localUser, setLocalUser] = useState<UserProfile | null>(null);
 
   useEffect(() => {
     const token = localStorage.getItem("token");
-    const phone = localStorage.getItem("user_phone");
+    const phone = localStorage.getItem("user_phone") || "";
+    const savedProfileStr = localStorage.getItem("vaathukadai_user_profile");
     setIsLoggedIn(!!token);
-    if (token && phone && !meData?.me) {
+
+    if (savedProfileStr) {
+      try {
+        setLocalUser(JSON.parse(savedProfileStr));
+      } catch (e) {}
+    } else if (token || phone) {
       setLocalUser({
-        name: `User ${phone}`,
-        email: `user_${phone.slice(-4)}@vaathukadai.com`,
-        phone: `+91 ${phone}`,
+        name: phone ? `User ${phone}` : "Customer",
+        email: "",
+        phone: phone ? (phone.startsWith("+") ? phone : `+91 ${phone}`) : "",
         avatar: "/images/profile.png"
       });
     }
   }, [meData]);
 
-  // Derived State
-  const user: UserProfile | null = meData?.me ? {
-    name: meData.me.name || `User ${meData.me.mobilenumber}`,
-    email: meData.me.email || `user_${meData.me.mobilenumber?.slice(-4)}@vaathukadai.com`,
-    phone: meData.me.mobilenumber || "",
-    avatar: "/images/profile.png"
-  } : (isLoggedIn ? (localUser || {
-    name: "User " + (typeof window !== "undefined" ? localStorage.getItem("user_phone") || "8300125550" : "8300125550"),
-    email: "sandhiyaduckshop@gmail.com",
-    phone: "+91 " + (typeof window !== "undefined" ? localStorage.getItem("user_phone") || "8300125550" : "8300125550"),
-    avatar: "/images/profile.png"
-  }) : null);
+  const updateUserProfile = async (updatedData: Partial<UserProfile>): Promise<boolean> => {
+    setLocalUser((prev) => {
+      const updated: UserProfile = {
+        name: updatedData.name ?? prev?.name ?? "",
+        email: updatedData.email ?? prev?.email ?? "",
+        phone: updatedData.phone ?? prev?.phone ?? "",
+        avatar: updatedData.avatar ?? prev?.avatar ?? "/images/profile.png",
+      };
+      try {
+        localStorage.setItem("vaathukadai_user_profile", JSON.stringify(updated));
+        if (updated.phone) {
+          localStorage.setItem("user_phone", updated.phone.replace(/\D/g, ""));
+        }
+      } catch (e) {}
+      return updated;
+    });
+
+    if (isLoggedIn) {
+      try {
+        const cleanPhone = updatedData.phone ? updatedData.phone.replace(/\D/g, "") : undefined;
+        await updateMeMut({
+          variables: {
+            input: {
+              ...(updatedData.name ? { name: updatedData.name } : {}),
+              ...(updatedData.email ? { email: updatedData.email } : {}),
+              ...(cleanPhone ? { mobilenumber: cleanPhone } : {}),
+            }
+          }
+        });
+        await refetchMe();
+        return true;
+      } catch (err) {
+        console.error("Failed to update user profile in backend:", err);
+        return false;
+      }
+    }
+    return true;
+  };
+
+  // Derived State (Memoized to prevent infinite re-render loops in consumers)
+  const user: UserProfile | null = useMemo(() => {
+    const savedPhone = typeof window !== "undefined" ? localStorage.getItem("user_phone") : "";
+    if (meData?.me) {
+      return {
+        name: meData.me.name || localUser?.name || (meData.me.mobilenumber ? `User ${meData.me.mobilenumber}` : "Customer"),
+        email: meData.me.email || localUser?.email || "",
+        phone: meData.me.mobilenumber ? (meData.me.mobilenumber.startsWith("+") ? meData.me.mobilenumber : `+91 ${meData.me.mobilenumber}`) : (localUser?.phone || (savedPhone ? `+91 ${savedPhone}` : "")),
+        avatar: localUser?.avatar || "/images/profile.png"
+      };
+    }
+    if (isLoggedIn) {
+      return localUser || {
+        name: savedPhone ? `User ${savedPhone}` : "Customer",
+        email: "",
+        phone: savedPhone ? (savedPhone.startsWith("+") ? savedPhone : `+91 ${savedPhone}`) : "",
+        avatar: "/images/profile.png"
+      };
+    }
+    return null;
+  }, [meData, isLoggedIn, localUser]);
 
   const [localCart, setLocalCart] = useState<CartItem[]>([]);
   const [isInitialized, setIsInitialized] = useState(false);
@@ -203,29 +269,52 @@ const getCleanProductId = (id: string): string => {
 
   const cartItems = isLoggedIn ? localCart : [];
 
-  const [localAddresses, setLocalAddresses] = useState<Address[]>([
-    {
-      id: "ADDR-1",
-      name: "Home - Default",
-      street: "Door No. 12, Main Road, Sector 4",
-      cityState: "Chennai, Tamil Nadu 600001",
-      country: "India",
-      phone: "+91 8300125550",
-      isDefault: true
+  const [localAddresses, setLocalAddresses] = useState<Address[]>([]);
+
+  // Load stored addresses from localStorage on mount
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem("vaathukadai_addresses");
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          setLocalAddresses(parsed);
+        }
+      }
+    } catch (e) {}
+  }, []);
+
+  // Save localAddresses to localStorage on change
+  useEffect(() => {
+    if (!isInitialized) return;
+    try {
+      localStorage.setItem("vaathukadai_addresses", JSON.stringify(localAddresses));
+    } catch (e) {}
+  }, [localAddresses, isInitialized]);
+
+  // Sync backend addresses to localAddresses state
+  useEffect(() => {
+    if (addressesData?.myAddresses) {
+      const mapped: Address[] = addressesData.myAddresses.map((addr: any) => ({
+        id: addr.id,
+        name: addr.customerName,
+        street: addr.addressLine1 || "",
+        addressLine2: addr.addressLine2 || "",
+        district: addr.district || "",
+        state: addr.state || "",
+        pincode: addr.pincode || "",
+        cityState: [addr.district, addr.state, addr.pincode].filter(Boolean).join(", "),
+        country: "India",
+        phone: addr.phoneNumber,
+        isDefault: addr.isPrimary
+      }));
+      setLocalAddresses(mapped);
     }
-  ]);
+  }, [addressesData]);
 
-  const addresses: Address[] = isLoggedIn ? (addressesData?.myAddresses?.length ? addressesData.myAddresses.map((addr: any) => ({
-    id: addr.id,
-    name: addr.customerName,
-    street: `${addr.addressLine1} ${addr.addressLine2 || ""}`.trim(),
-    cityState: `${addr.district}, ${addr.state} ${addr.pincode}`,
-    country: "India",
-    phone: addr.phoneNumber,
-    isDefault: addr.isPrimary
-  })) : localAddresses) : [];
+  const addresses: Address[] = localAddresses;
 
-  const [selectedAddressId, setSelectedAddressId] = useState<string | null>("ADDR-1");
+  const [selectedAddressId, setSelectedAddressId] = useState<string | null>(null);
 
   useEffect(() => {
     if (addresses.length > 0 && (!selectedAddressId || !addresses.some(a => a.id === selectedAddressId))) {
@@ -249,6 +338,7 @@ const getCleanProductId = (id: string): string => {
       localStorage.removeItem("vaathukadai_wishlist");
       localStorage.removeItem("placed_orders");
       localStorage.removeItem("vaathukadai_addresses");
+      localStorage.removeItem("vaathukadai_user_profile");
     } catch (e) {}
 
     // 3. Reset all context states
@@ -334,9 +424,6 @@ const getCleanProductId = (id: string): string => {
   };
 
   const applyCoupon = async (code: string): Promise<boolean> => {
-    if (code.toUpperCase() === "FREESHIP" || code.toUpperCase() === "DISCOUNT10") {
-      return true;
-    }
     if (!isLoggedIn) return false;
     try {
       const { data } = await applyCouponMut({ variables: { code } });
@@ -352,11 +439,21 @@ const getCleanProductId = (id: string): string => {
   };
 
   const addAddress = async (newAddrData: Omit<Address, "id" | "isDefault"> & { isDefault?: boolean }) => {
+    if (!isLoggedIn) {
+      setLoginModalOpen(true);
+      return;
+    }
+
+    const cityStateComputed = newAddrData.cityState || [newAddrData.district, newAddrData.state, newAddrData.pincode].filter(Boolean).join(", ");
     const newAddrObj: Address = {
       id: `ADDR-${Date.now()}`,
       name: newAddrData.name,
       street: newAddrData.street,
-      cityState: newAddrData.cityState,
+      addressLine2: newAddrData.addressLine2 || "",
+      district: newAddrData.district || "",
+      state: newAddrData.state || "",
+      pincode: newAddrData.pincode || "",
+      cityState: cityStateComputed,
       country: newAddrData.country || "India",
       phone: newAddrData.phone,
       isDefault: newAddrData.isDefault ?? true
@@ -370,26 +467,24 @@ const getCleanProductId = (id: string): string => {
     });
     setSelectedAddressId(newAddrObj.id);
 
-    if (isLoggedIn) {
-      try {
-        await createAddressMut({ 
-          variables: { 
-            input: {
-              customerName: newAddrData.name,
-              phoneNumber: newAddrData.phone,
-              addressLine1: newAddrData.street,
-              addressLine2: "",
-              district: newAddrData.cityState.split(",")[0] || "",
-              state: newAddrData.cityState.split(",")[1]?.trim() || "",
-              pincode: newAddrData.cityState.split(" ").pop() || "",
-              isPrimary: newAddrData.isDefault || false
-            }
-          } 
-        });
-        refetchAddresses();
-      } catch (e) {
-        console.warn("Backend address note:", e);
-      }
+    try {
+      await createAddressMut({ 
+        variables: { 
+          input: {
+            customerName: newAddrData.name,
+            phoneNumber: newAddrData.phone,
+            addressLine1: newAddrData.street,
+            addressLine2: newAddrData.addressLine2 || "",
+            district: newAddrData.district || "",
+            state: newAddrData.state || "",
+            pincode: newAddrData.pincode || "",
+            isPrimary: newAddrData.isDefault || false
+          }
+        } 
+      });
+      await refetchAddresses();
+    } catch (e) {
+      console.warn("Backend address note:", e);
     }
   };
 
@@ -397,10 +492,89 @@ const getCleanProductId = (id: string): string => {
     setSelectedAddressId(id);
   };
 
-  const deleteAddress = (id: string) => {
+  const updateAddress = async (id: string, updatedAddrData: Omit<Address, "id">) => {
+    if (!isLoggedIn) {
+      setLoginModalOpen(true);
+      return;
+    }
+
+    const cityStateComputed = updatedAddrData.cityState || [updatedAddrData.district, updatedAddrData.state, updatedAddrData.pincode].filter(Boolean).join(", ");
+    setLocalAddresses((prev) =>
+      prev.map((addr) => {
+        if (addr.id === id) {
+          return { ...addr, ...updatedAddrData, cityState: cityStateComputed, id };
+        } else if (updatedAddrData.isDefault) {
+          return { ...addr, isDefault: false };
+        }
+        return addr;
+      })
+    );
+
+    if (!id.startsWith("ADDR-")) {
+      try {
+        await updateAddressMut({
+          variables: {
+            id,
+            input: {
+              customerName: updatedAddrData.name,
+              phoneNumber: updatedAddrData.phone,
+              addressLine1: updatedAddrData.street,
+              addressLine2: updatedAddrData.addressLine2 || "",
+              district: updatedAddrData.district || "",
+              state: updatedAddrData.state || "",
+              pincode: updatedAddrData.pincode || "",
+              isPrimary: updatedAddrData.isDefault || false
+            }
+          }
+        });
+        await refetchAddresses();
+      } catch (e) {
+        console.warn("Backend update address note:", e);
+      }
+    }
+  };
+
+  const deleteAddress = async (id: string) => {
+    if (!isLoggedIn) {
+      setLoginModalOpen(true);
+      return;
+    }
+
+    setLocalAddresses((prev) => prev.filter((a) => a.id !== id));
+    if (selectedAddressId === id) {
+      const remaining = localAddresses.filter((a) => a.id !== id);
+      setSelectedAddressId(remaining.length > 0 ? remaining[0].id : null);
+    }
+
+    if (!id.startsWith("ADDR-")) {
+      try {
+        await deleteAddressMut({ 
+          variables: { id },
+          update(cache: any) {
+            const normalizedId = cache.identify({ id, __typename: 'UserAddressType' }) || cache.identify({ id, __typename: 'UserAddress' });
+            if (normalizedId) {
+              cache.evict({ id: normalizedId });
+            }
+            cache.gc();
+          }
+        });
+        await refetchAddresses();
+      } catch (e) {
+        console.warn("Backend delete address note:", e);
+      }
+    }
   };
 
   const setAddressAsDefault = (id: string) => {
+    if (!isLoggedIn) {
+      setLoginModalOpen(true);
+      return;
+    }
+
+    setLocalAddresses((prev) =>
+      prev.map((a) => ({ ...a, isDefault: a.id === id }))
+    );
+    setSelectedAddressId(id);
   };
 
   const cartCount = cartItems.reduce((acc, item) => acc + item.quantity, 0);
@@ -443,6 +617,7 @@ const getCleanProductId = (id: string): string => {
         selectedAddressId,
         selectAddress,
         addAddress,
+        updateAddress,
         deleteAddress,
         setAddressAsDefault,
         
@@ -450,6 +625,7 @@ const getCleanProductId = (id: string): string => {
         user,
         login,
         logout,
+        updateUserProfile,
         isLoginModalOpen,
         setLoginModalOpen,
       }}

@@ -19,9 +19,10 @@ const authLink = setContext((_, { headers }) => {
   return {
     headers: {
       ...headers,
-      authorization: token ? `Bearer ${token}` : "",
+      ...(token ? { authorization: `Bearer ${token}`, Authorization: `Bearer ${token}` } : {}),
+      ...(tenantId ? { 'X-Tenant-ID': tenantId, 'x-tenant-id': tenantId } : {})
     }
-  }
+  };
 });
 
 export const client = new ApolloClient({

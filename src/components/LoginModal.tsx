@@ -34,7 +34,7 @@ export default function LoginModal() {
   useEffect(() => {
     let timer: NodeJS.Timeout;
     if (step === 2 && countdown > 0) {
-      timer = setTimeout(() => setCountdown(countdown - 1), 1000);
+      timer = setTimeout(() => setCountdown((prev) => Math.max(0, prev - 1)), 1000);
     }
     return () => clearTimeout(timer);
   }, [step, countdown]);
@@ -107,21 +107,10 @@ export default function LoginModal() {
         setLoginModalOpen(false);
         resetState();
       } else {
-        const fallbackToken = `user-token-${cleaned}-${Date.now()}`;
-        localStorage.setItem("token", fallbackToken);
-        localStorage.setItem("user_phone", cleaned);
-        login({ mobilenumber: cleaned, name: `User ${cleaned}` });
-        setLoginModalOpen(false);
-        resetState();
+        setError("OTP verification failed. Please check the code and try again.");
       }
     } catch (err: any) {
-      const cleaned = phoneNumber.replace(/\D/g, "");
-      const fallbackToken = `user-token-${cleaned}-${Date.now()}`;
-      localStorage.setItem("token", fallbackToken);
-      localStorage.setItem("user_phone", cleaned);
-      login({ mobilenumber: cleaned, name: `User ${cleaned}` });
-      setLoginModalOpen(false);
-      resetState();
+      setError(err?.message || "Invalid verification code. Please try again.");
     }
   };
 

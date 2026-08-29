@@ -3,8 +3,8 @@
 import React, { useState } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { X, Plus, Minus, MapPin, CheckCircle2 } from "lucide-react";
-import { useCart } from "@/context/CartContext";
+import { X, Plus, Minus, MapPin, CheckCircle2, Pencil, Trash2 } from "lucide-react";
+import { useCart, Address } from "@/context/CartContext";
 import AddAddressModal from "@/components/AddAddressModal";
 import styles from "./CartSidebar.module.css";
 
@@ -18,33 +18,21 @@ export default function CartSidebar() {
     removeFromCart,
     subtotal,
     shippingCost,
-    appliedCoupon,
     discountAmount,
-    applyCoupon,
     addresses,
     selectedAddressId,
     selectAddress,
+    deleteAddress,
     isLoggedIn,
     setLoginModalOpen,
   } = useCart();
 
-  const [promoCode, setPromoCode] = useState("");
-  const [isSelectingAddress, setIsSelectingAddress] = useState(false);
   const [isAddAddressOpen, setIsAddAddressOpen] = useState(false);
+  const [addressToEdit, setAddressToEdit] = useState<Address | null>(null);
 
   const selectedAddress = addresses.find((a) => a.id === selectedAddressId) || addresses.find((a) => a.isDefault) || addresses[0];
 
   const totalAmount = Math.max(0, subtotal - discountAmount + shippingCost);
-
-  const handleApplyPromo = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const success = await applyCoupon(promoCode);
-    if (success) {
-      alert(`Promo code ${promoCode.toUpperCase()} applied!`);
-    } else {
-      alert("Invalid code!");
-    }
-  };
 
   return (
     <>
@@ -134,114 +122,111 @@ export default function CartSidebar() {
                 ))}
               </div>
 
-              {/* Promo input field */}
-              <form onSubmit={handleApplyPromo} className={styles.promoForm}>
-                <input
-                  type="text"
-                  placeholder="Enter Discount code"
-                  value={promoCode}
-                  onChange={(e) => setPromoCode(e.target.value)}
-                  className={styles.promoInput}
-                />
-                <button type="submit" className={styles.promoButton}>
-                  Apply code
-                </button>
-              </form>
-
-              <div className={styles.couponsLinkContainer}>
-                <button
-                  type="button"
-                  className={styles.couponsLink}
-                  onClick={() => {
-                    setSidebarOpen(false);
-                    router.push("/coupons");
-                  }}
-                >
-                  View Available Coupons
-                </button>
-              </div>
-
-              {/* Shipping Address Section (Swiggy Style) */}
+              {/* Shipping Address Section */}
               <div className={styles.addressSection}>
-                <div className={styles.sectionHeader}>
+                <div className={styles.sectionHeader} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "10px" }}>
                   <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
                     <MapPin size={18} color="#e63946" />
-                    <h4 className={styles.sectionTitle}>Delivery Address</h4>
+                    <h4 className={styles.sectionTitle} style={{ fontSize: "13px", fontWeight: 750, color: "var(--text-primary)", margin: 0 }}>Delivery Address</h4>
                   </div>
-                  <div style={{ display: "flex", gap: "8px" }}>
-                    <button
-                      type="button"
-                      className={styles.addAddressLink}
-                      onClick={() => setIsAddAddressOpen(true)}
-                      style={{ background: "#fce8e9", color: "#e63946", padding: "4px 10px", borderRadius: "8px", border: "none", fontSize: "12px", fontWeight: 600, cursor: "pointer" }}
-                    >
-                      + Add New
-                    </button>
-                    {addresses.length > 0 && (
-                      <button
-                        type="button"
-                        className={styles.changeAddressBtn}
-                        onClick={() => setIsSelectingAddress(!isSelectingAddress)}
-                      >
-                        {isSelectingAddress ? "Cancel" : "Change"}
-                      </button>
-                    )}
-                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (!isLoggedIn) {
+                        setLoginModalOpen(true);
+                        return;
+                      }
+                      setAddressToEdit(null);
+                      setIsAddAddressOpen(true);
+                    }}
+                    style={{ background: "rgba(10,66,52,0.08)", color: "var(--accent)", padding: "5px 10px", borderRadius: "8px", border: "1px solid rgba(10,66,52,0.15)", fontSize: "12px", fontWeight: 700, cursor: "pointer", display: "flex", alignItems: "center", gap: "4px" }}
+                  >
+                    <Plus size={14} /> Add New
+                  </button>
                 </div>
 
                 {addresses.length === 0 ? (
-                  <div className={styles.noAddressBox}>
-                    <p className={styles.noAddressText}>No delivery address saved yet.</p>
+                  <div className={styles.noAddressBox} style={{ padding: "16px", borderRadius: "12px", border: "1px dashed rgba(0,0,0,0.15)", textAlign: "center" }}>
+                    <p className={styles.noAddressText} style={{ fontSize: "12px", color: "var(--text-secondary)", margin: "0 0 8px 0" }}>No delivery address saved yet.</p>
                     <button
                       type="button"
-                      className={styles.addAddressLink}
-                      onClick={() => setIsAddAddressOpen(true)}
+                      onClick={() => {
+                        if (!isLoggedIn) {
+                          setLoginModalOpen(true);
+                          return;
+                        }
+                        setAddressToEdit(null);
+                        setIsAddAddressOpen(true);
+                      }}
+                      style={{ background: "#E86024", color: "#fff", padding: "8px 16px", borderRadius: "8px", border: "none", fontSize: "12px", fontWeight: 700, cursor: "pointer", display: "inline-flex", alignItems: "center", gap: "6px" }}
                     >
-                      + Add New Address
+                      <Plus size={14} /> Add New Address
                     </button>
                   </div>
                 ) : (
-                  <>
-                    {selectedAddress && (
-                      <div className={styles.selectedAddressCard}>
-                        <div className={styles.selectedHeader}>
-                          <span className={styles.selectedName}>{selectedAddress.name}</span>
-                          {selectedAddress.isDefault && (
-                            <span className={styles.miniBadge}>Default</span>
+                  <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
+                    {addresses.map((addr) => {
+                      const isSelected = addr.id === selectedAddress?.id;
+                      return (
+                        <div
+                          key={addr.id}
+                          onClick={() => selectAddress(addr.id)}
+                          style={{
+                            padding: "12px 14px",
+                            borderRadius: "14px",
+                            border: isSelected ? "2px solid var(--accent)" : "1px solid rgba(0,0,0,0.08)",
+                            backgroundColor: isSelected ? "rgba(10,66,52,0.04)" : "var(--card-bg, #ffffff)",
+                            cursor: "pointer",
+                            transition: "all 0.2s ease"
+                          }}
+                        >
+                          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "4px" }}>
+                            <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
+                              <span style={{ fontSize: "13px", fontWeight: 750, color: "var(--text-primary)" }}>{addr.name}</span>
+                              {addr.isDefault && (
+                                <span style={{ fontSize: "10px", fontWeight: 700, backgroundColor: "#e2e8f0", color: "#475569", padding: "2px 6px", borderRadius: "6px" }}>Default</span>
+                              )}
+                              {isSelected && (
+                                <span style={{ fontSize: "10px", fontWeight: 800, backgroundColor: "var(--accent)", color: "#fff", padding: "2px 6px", borderRadius: "6px" }}>Selected</span>
+                              )}
+                            </div>
+                            <div style={{ display: "flex", gap: "10px", alignItems: "center" }} onClick={(e) => e.stopPropagation()}>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setAddressToEdit(addr);
+                                  setIsAddAddressOpen(true);
+                                }}
+                                style={{ display: "flex", alignItems: "center", gap: "3px", background: "none", border: "none", color: "var(--accent)", fontSize: "12px", fontWeight: 700, cursor: "pointer", padding: "2px" }}
+                                title="Edit address"
+                              >
+                                <Pencil size={13} /> Edit
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  if (window.confirm("Are you sure you want to delete this address?")) {
+                                    deleteAddress(addr.id);
+                                  }
+                                }}
+                                style={{ display: "flex", alignItems: "center", gap: "3px", background: "none", border: "none", color: "#dc2626", fontSize: "12px", fontWeight: 600, cursor: "pointer", padding: "2px" }}
+                                title="Delete address"
+                              >
+                                <Trash2 size={13} /> Delete
+                              </button>
+                            </div>
+                          </div>
+                          <p style={{ fontSize: "12px", color: "var(--text-secondary)", margin: "2px 0 0 0", lineHeight: 1.35 }}>{addr.street}</p>
+                          {addr.cityState && (
+                            <p style={{ fontSize: "12px", color: "var(--text-secondary)", margin: "2px 0 0 0", lineHeight: 1.35 }}>{addr.cityState}</p>
+                          )}
+                          {addr.phone && (
+                            <p style={{ fontSize: "11.5px", color: "var(--text-primary)", margin: "4px 0 0 0", fontWeight: 600 }}>Phone: {addr.phone}</p>
                           )}
                         </div>
-                        <p className={styles.selectedStreet}>{selectedAddress.street}</p>
-                        <p className={styles.selectedCity}>{selectedAddress.cityState}</p>
-                        <p className={styles.selectedPhone} style={{ fontSize: "12px", color: "#666", marginTop: "4px" }}>Phone: {selectedAddress.phone}</p>
-                      </div>
-                    )}
-
-                    {isSelectingAddress && (
-                      <div className={styles.otherAddressesSection}>
-                        <span className={styles.otherAddressesTitle}>Select Delivery Address:</span>
-                        <div className={styles.addressSelectorList}>
-                          {addresses.map((addr) => (
-                            <div
-                              key={addr.id}
-                              className={`${styles.selectorCard}`}
-                              onClick={() => {
-                                selectAddress(addr.id);
-                                setIsSelectingAddress(false);
-                              }}
-                              style={{ cursor: "pointer", border: addr.id === selectedAddress?.id ? "2px solid #e63946" : "1px solid #eee", padding: "12px", borderRadius: "12px", marginBottom: "8px", background: addr.id === selectedAddress?.id ? "#fff5f5" : "#fff" }}
-                            >
-                              <div className={styles.selectorHeader} style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                                <span className={styles.selectorName} style={{ fontWeight: 600 }}>{addr.name}</span>
-                                {addr.id === selectedAddress?.id && <CheckCircle2 size={16} color="#e63946" />}
-                              </div>
-                              <p className={styles.selectorStreet} style={{ fontSize: "12px", color: "#555", marginTop: "2px" }}>{addr.street}</p>
-                              <p className={styles.selectorCity} style={{ fontSize: "12px", color: "#777" }}>{addr.cityState}</p>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-                  </>
+                      );
+                    })}
+                  </div>
                 )}
               </div>
 
@@ -251,9 +236,9 @@ export default function CartSidebar() {
                    <span>Item Subtotal:</span>
                    <span>₹{subtotal.toFixed(2)}</span>
                  </div>
-                 {appliedCoupon && (
+                 {discountAmount > 0 && (
                    <div className={styles.summaryRow}>
-                     <span>Discount ({appliedCoupon}):</span>
+                     <span>Discount:</span>
                      <span>-₹{discountAmount.toFixed(2)}</span>
                    </div>
                  )}
@@ -294,6 +279,16 @@ export default function CartSidebar() {
           )}
         </div>
       </aside>
+
+      {/* Add / Edit Address Modal */}
+      <AddAddressModal
+        isOpen={isAddAddressOpen}
+        onClose={() => {
+          setIsAddAddressOpen(false);
+          setAddressToEdit(null);
+        }}
+        addressToEdit={addressToEdit}
+      />
     </>
   );
 }

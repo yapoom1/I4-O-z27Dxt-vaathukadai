@@ -26,7 +26,14 @@ export const GET_PRODUCTS = gql`
       price
       effectivePrice
       thumbnail {
+        id
         mediaUrl
+        filePath
+      }
+      media {
+        id
+        mediaUrl
+        filePath
       }
       prices {
         price
@@ -53,7 +60,14 @@ export const GET_PRODUCTS = gql`
           }
         }
         thumbnail {
+          id
           mediaUrl
+          filePath
+        }
+        media {
+          id
+          mediaUrl
+          filePath
         }
       }
     }
@@ -71,7 +85,14 @@ export const GET_PRODUCT = gql`
       price
       effectivePrice
       thumbnail {
+        id
         mediaUrl
+        filePath
+      }
+      media {
+        id
+        mediaUrl
+        filePath
       }
       prices {
         price
@@ -98,7 +119,14 @@ export const GET_PRODUCT = gql`
           }
         }
         thumbnail {
+          id
           mediaUrl
+          filePath
+        }
+        media {
+          id
+          mediaUrl
+          filePath
         }
       }
     }
@@ -144,6 +172,18 @@ export const GET_ME = gql`
     }
   }
 `;
+
+export const UPDATE_ME = gql`
+  mutation UpdateMe($input: UpdateUserInput!) {
+    updateMe(input: $input) {
+      id
+      name
+      mobilenumber
+      email
+    }
+  }
+`;
+
 
 // CART OPERATIONS
 export const GET_MY_CART = gql`
@@ -262,6 +302,7 @@ export const CREATE_USER_ADDRESS = gql`
       customerName
       phoneNumber
       addressLine1
+      addressLine2
       district
       state
       pincode
@@ -269,6 +310,29 @@ export const CREATE_USER_ADDRESS = gql`
     }
   }
 `;
+
+export const UPDATE_USER_ADDRESS = gql`
+  mutation UpdateUserAddress($id: UUID!, $input: UpdateUserAddressInput!) {
+    updateUserAddress(id: $id, input: $input) {
+      id
+      customerName
+      phoneNumber
+      addressLine1
+      addressLine2
+      district
+      state
+      pincode
+      isPrimary
+    }
+  }
+`;
+
+export const DELETE_USER_ADDRESS = gql`
+  mutation DeleteUserAddress($id: UUID!) {
+    deleteUserAddress(id: $id)
+  }
+`;
+
 
 // CHECKOUT & ONLINE PAYMENTS
 export const CHECKOUT_CART = gql`
@@ -409,6 +473,16 @@ export const GET_ORDER_BY_ID = gql`
         paymentMethod
         status
       }
+    }
+  }
+`;
+
+export const UPDATE_ORDER_DELIVERY_STATUS = gql`
+  mutation UpdateOrderDeliveryStatus($orderId: UUID!, $status: String!) {
+    updateOrderDeliveryStatus(orderId: $orderId, status: $status) {
+      id
+      orderStatus
+      paymentStatus
     }
   }
 `;

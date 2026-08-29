@@ -1,47 +1,142 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { X, MapPin, Home, Briefcase, Tag } from "lucide-react";
-import { useCart } from "@/context/CartContext";
+import { useCart, Address } from "@/context/CartContext";
 import styles from "./AddAddressModal.module.css";
 
 interface AddAddressModalProps {
   isOpen: boolean;
   onClose: () => void;
+  addressToEdit?: Address | null;
 }
 
-export default function AddAddressModal({ isOpen, onClose }: AddAddressModalProps) {
-  const { addAddress } = useCart();
+export default function AddAddressModal({ isOpen, onClose, addressToEdit }: AddAddressModalProps) {
+  const { addAddress, updateAddress, isLoggedIn, setLoginModalOpen } = useCart();
 
   const [tag, setTag] = useState<"Home" | "Work" | "Other">("Home");
   const [customerName, setCustomerName] = useState("");
   const [flatStreet, setFlatStreet] = useState("");
-  const [cityStatePin, setCityStatePin] = useState("");
+  const [addressLine2, setAddressLine2] = useState("");
+  const [district, setDistrict] = useState("");
+  const [state, setState] = useState("");
+  const [pincode, setPincode] = useState("");
   const [phone, setPhone] = useState("");
   const [isDefault, setIsDefault] = useState(true);
+
+  useEffect(() => {
+    if (addressToEdit) {
+      // Parse tag if available e.g. "Home - Customer"
+      let namePart = addressToEdit.name || "";
+      if (namePart.startsWith("Home - ")) {
+        setTag("Home");
+        namePart = namePart.replace("Home - ", "");
+      } else if (namePart.startsWith("Work - ")) {
+        setTag("Work");
+        namePart = namePart.replace("Work - ", "");
+      } else if (namePart.startsWith("Other - ")) {
+        setTag("Other");
+        namePart = namePart.replace("Other - ", "");
+      }
+      setCustomerName(namePart);
+      setFlatStreet(addressToEdit.street || "");
+      setAddressLine2(addressToEdit.addressLine2 || "");
+      setDistrict(addressToEdit.district || "");
+      setState(addressToEdit.state || "");
+      setPincode(addressToEdit.pincode || "");
+      setPhone(addressToEdit.phone || "");
+      setIsDefault(addressToEdit.isDefault ?? false);
+    } else {
+      setTag("Home");
+      setCustomerName("");
+      setFlatStreet("");
+      setAddressLine2("");
+      setDistrict("");
+      setState("");
+      setPincode("");
+      setPhone("");
+      setIsDefault(true);
+    }
+  }, [addressToEdit, isOpen]);
 
   if (!isOpen) return null;
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!customerName.trim() || !flatStreet.trim() || !cityStatePin.trim() || !phone.trim()) {
-      alert("Please fill in all address fields.");
+    if (!isLoggedIn) {
+      setLoginModalOpen(true);
+      onClose();
+      return;
+    }
+    if (!customerName.trim()) {
+      alert("Please fill in the Recipient Name field.");
+      return;
+    }
+    if (!phone.trim()) {
+      alert("Please fill in the Phone Number field.");
+      return;
+    }
+    if (!flatStreet.trim()) {
+      alert("Please fill in the Street Address field.");
+      return;
+    }
+    if (!district.trim()) {
+      alert("Please fill in the City / District field.");
+      return;
+    }
+    if (!state.trim()) {
+      alert("Please fill in the State field.");
+      return;
+    }
+    if (!pincode.trim()) {
+      alert("Please fill in the Pincode field.");
       return;
     }
 
-    addAddress({
-      name: `${tag} - ${customerName}`,
-      street: flatStreet,
-      cityState: cityStatePin,
-      country: "India",
-      phone: phone,
-      isDefault: isDefault,
-    });
+    const cleanPin = pincode.replace(/\D/g, "");
+    if (cleanPin.length !== 6 || !cleanPin.startsWith("637")) {
+      alert("Delivery is not available for this location");
+      return;
+    }
+
+    const formattedName = customerName.includes(" - ") ? customerName.trim() : `${tag} - ${customerName.trim()}`;
+    const cityStateFormatted = `${district.trim()}, ${state.trim()} ${pincode.trim()}`;
+
+    if (addressToEdit) {
+      updateAddress(addressToEdit.id, {
+        name: formattedName,
+        street: flatStreet.trim(),
+        addressLine2: addressLine2.trim(),
+        district: district.trim(),
+        state: state.trim(),
+        pincode: pincode.trim(),
+        cityState: cityStateFormatted,
+        country: addressToEdit.country || "India",
+        phone: phone.trim(),
+        isDefault: isDefault,
+      });
+    } else {
+      addAddress({
+        name: formattedName,
+        street: flatStreet.trim(),
+        addressLine2: addressLine2.trim(),
+        district: district.trim(),
+        state: state.trim(),
+        pincode: pincode.trim(),
+        cityState: cityStateFormatted,
+        country: "India",
+        phone: phone.trim(),
+        isDefault: isDefault,
+      });
+    }
 
     // Reset & close
     setCustomerName("");
     setFlatStreet("");
-    setCityStatePin("");
+    setAddressLine2("");
+    setDistrict("");
+    setState("");
+    setPincode("");
     setPhone("");
     onClose();
   };
@@ -53,7 +148,7 @@ export default function AddAddressModal({ isOpen, onClose }: AddAddressModalProp
         <div className={styles.header}>
           <div className={styles.headerTitleRow}>
             <MapPin size={20} className={styles.pinIcon} />
-            <h3 className={styles.title}>Add Delivery Address</h3>
+            <h3 className={styles.title}>{addressToEdit ? "Edit Delivery Address" : "Add Delivery Address"}</h3>
           </div>
           <button onClick={onClose} className={styles.closeBtn} aria-label="Close">
             <X size={18} />
@@ -88,7 +183,7 @@ export default function AddAddressModal({ isOpen, onClose }: AddAddressModalProp
         {/* Form */}
         <form onSubmit={handleSubmit} className={styles.form}>
           <div className={styles.inputField}>
-            <label>Recipient Name</label>
+            <label>Recipient Name *</label>
             <input
               type="text"
               placeholder="e.g. Ramesh Kumar"
@@ -99,10 +194,21 @@ export default function AddAddressModal({ isOpen, onClose }: AddAddressModalProp
           </div>
 
           <div className={styles.inputField}>
-            <label>Flat / House No., Street, Area</label>
+            <label>Phone Number *</label>
+            <input
+              type="tel"
+              placeholder="e.g. +91 8300125550"
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
+              required
+            />
+          </div>
+
+          <div className={styles.inputField}>
+            <label>Flat / House No. / Street Address *</label>
             <input
               type="text"
-              placeholder="e.g. Door No. 42, 2nd Main Rd, Anna Nagar"
+              placeholder="e.g. Door No. 42, 2nd Main Rd"
               value={flatStreet}
               onChange={(e) => setFlatStreet(e.target.value)}
               required
@@ -110,23 +216,46 @@ export default function AddAddressModal({ isOpen, onClose }: AddAddressModalProp
           </div>
 
           <div className={styles.inputField}>
-            <label>City, State & Pincode</label>
+            <label>Area / Landmark (Optional)</label>
             <input
               type="text"
-              placeholder="e.g. Chennai, Tamil Nadu 600040"
-              value={cityStatePin}
-              onChange={(e) => setCityStatePin(e.target.value)}
-              required
+              placeholder="e.g. Anna Nagar, Near Park"
+              value={addressLine2}
+              onChange={(e) => setAddressLine2(e.target.value)}
             />
           </div>
 
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px" }}>
+            <div className={styles.inputField}>
+              <label>City / District *</label>
+              <input
+                type="text"
+                placeholder="e.g. Namakkal"
+                value={district}
+                onChange={(e) => setDistrict(e.target.value)}
+                required
+              />
+            </div>
+
+            <div className={styles.inputField}>
+              <label>State *</label>
+              <input
+                type="text"
+                placeholder="e.g. Tamil Nadu"
+                value={state}
+                onChange={(e) => setState(e.target.value)}
+                required
+              />
+            </div>
+          </div>
+
           <div className={styles.inputField}>
-            <label>Phone Number</label>
+            <label>Pincode *</label>
             <input
-              type="tel"
-              placeholder="e.g. +91 8300125550"
-              value={phone}
-              onChange={(e) => setPhone(e.target.value)}
+              type="text"
+              placeholder="e.g. 637001"
+              value={pincode}
+              onChange={(e) => setPincode(e.target.value)}
               required
             />
           </div>
@@ -142,7 +271,7 @@ export default function AddAddressModal({ isOpen, onClose }: AddAddressModalProp
           </div>
 
           <button type="submit" className={styles.saveBtn}>
-            Save & Deliver Here
+            {addressToEdit ? "Update Address" : "Save & Deliver Here"}
           </button>
         </form>
       </div>

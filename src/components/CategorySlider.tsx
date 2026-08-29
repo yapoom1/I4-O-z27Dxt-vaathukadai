@@ -76,23 +76,7 @@ export default function CategorySlider({ selectedCategory, onSelectCategory }: C
   const { data } = useQuery<any>(GET_CATEGORIES);
   const apiCategories = data?.categories || [];
 
-  const defaultCategories = [
-    { id: "all", title: "All Dishes", image: "/images/hero_dishes_swiggy.png" },
-    { id: "live birds", title: "Live Birds", image: "/images/cat_live_birds.jpg" },
-    { id: "eggs", title: "Eggs", image: "/images/cat_eggs.jpg" },
-    { id: "fresh meat", title: "Fresh Meat", image: "/images/cat_fresh_meat.jpg" },
-    { id: "soups", title: "Nandu & Meat Soups", image: "/images/cat_soups.jpg" },
-    { id: "fry", title: "Fry & Roast", image: "/images/cat_fry.jpg" },
-    { id: "gravy", title: "Curries & Gravy", image: "/images/cat_gravy.jpg" },
-    { id: "meals", title: "Traditional Meals", image: "/images/cat_meals.jpg" },
-    { id: "briyani", title: "Biryani", image: "/images/cat_biryani.png" },
-    { id: "rice&noodles", title: "Rice & Noodles", image: "/images/cat_ricenoodles.jpg" },
-    { id: "starter", title: "Starters", image: "/images/cat_starter.jpg" },
-    { id: "parotta", title: "Parotta Special", image: "/images/cat_parotta.jpg" },
-    { id: "breakfast", title: "Breakfast & Dinner", image: "/images/cat_breakfast_dinner.jpg" }
-  ];
-
-  const categories = apiCategories.length > 0 ? [
+  const categories = [
     { id: "all", title: "All Dishes", image: "/images/hero_dishes_swiggy.png" },
     ...apiCategories.map((c: any) => {
       const key = (c.title || "").toLowerCase();
@@ -104,7 +88,7 @@ export default function CategorySlider({ selectedCategory, onSelectCategory }: C
         image: mediaImg || fallbackImg
       };
     })
-  ] : defaultCategories;
+  ];
 
   const activeId = selectedCategory !== undefined ? selectedCategory : internalActiveCategory;
 

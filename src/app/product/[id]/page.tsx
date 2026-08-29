@@ -18,6 +18,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
       "Content-Type": "application/json",
       ...(process.env.NEXT_PUBLIC_TENANT_ID && { "X-Tenant-ID": process.env.NEXT_PUBLIC_TENANT_ID })
     },
+    cache: "no-store",
     body: JSON.stringify({
       query: `
         query GetProduct($id: UUID!) {
@@ -36,7 +37,14 @@ export default async function ProductPage({ params }: ProductPageProps) {
               }
             }
             thumbnail {
+              id
               mediaUrl
+              filePath
+            }
+            media {
+              id
+              mediaUrl
+              filePath
             }
             categories {
               title
@@ -47,6 +55,16 @@ export default async function ProductPage({ params }: ProductPageProps) {
               subtitle
               price
               effectivePrice
+              thumbnail {
+                id
+                mediaUrl
+                filePath
+              }
+              media {
+                id
+                mediaUrl
+                filePath
+              }
             }
           }
         }

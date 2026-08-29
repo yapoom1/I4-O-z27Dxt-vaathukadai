@@ -56,6 +56,26 @@ export function saveOrderToLocalStorage({
   const dateStr = now.toLocaleDateString("en-US", { month: "short", day: "2-digit", year: "numeric" });
   const timeStr = now.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" });
 
+  let addrName = selectedAddress?.name;
+  let addrStreet = selectedAddress?.street;
+  let addrCityState = selectedAddress?.cityState;
+  let addrPhone = selectedAddress?.phone;
+
+  if (!addrStreet && typeof window !== "undefined") {
+    try {
+      const savedAddresses = JSON.parse(localStorage.getItem("vaathukadai_addresses") || "[]");
+      const def = savedAddresses.find((a: any) => a.isDefault) || savedAddresses[0];
+      if (def) {
+        addrName = addrName || def.name;
+        addrStreet = def.street || "";
+        addrCityState = def.cityState || [def.district, def.state, def.pincode].filter(Boolean).join(", ");
+        addrPhone = addrPhone || def.phone;
+      }
+    } catch (e) {}
+  }
+
+  const userPhone = typeof window !== "undefined" ? localStorage.getItem("user_phone") : "";
+
   const newOrder: OrderDetails = {
     id: orderId,
     date: dateStr,
@@ -65,14 +85,14 @@ export function saveOrderToLocalStorage({
     shipping: `₹${shippingCost.toFixed(2)}`,
     total: `₹${totalAmount.toFixed(2)}`,
     address: {
-      name: selectedAddress?.name || "Customer",
-      street: selectedAddress?.street || "Main St, Sector 4",
-      cityState: selectedAddress?.cityState || "Chennai, Tamil Nadu 600001",
-      phone: selectedAddress?.phone || "+91 8300125550"
+      name: addrName || "Customer",
+      street: addrStreet || "",
+      cityState: addrCityState || "",
+      phone: addrPhone || userPhone || ""
     },
     payment: {
-      type: paymentMethod || "Cash on Delivery (COD)",
-      cardNo: paymentDetail || "Pay on Delivery"
+      type: (paymentMethod || "").toLowerCase().includes("razorpay") || (paymentMethod || "").toLowerCase().includes("online") ? "Paid" : "Unpaid",
+      cardNo: paymentMethod || "Cash on Delivery (COD)"
     },
     steps: [
       { title: "Order Placed", time: `${dateStr}, ${timeStr}`, completed: true },
@@ -148,55 +168,36 @@ export function calculateOrderETA(createdAtInput?: string | Date, statusInput?: 
   }
 
   if (rawStatus === "OUT_FOR_DELIVERY" || rawStatus === "IN_TRANSIT" || rawStatus === "SHIPPED") {
-    const remaining = Math.max(3, 10 - Math.max(0, elapsedMinutes - 20));
     return {
-      title: "Rider is On The Way",
-      subtitle: `Arriving at your doorstep in ~${remaining} mins`,
+      title: "Rider is In Transit",
+      subtitle: "Your food is on the way to your delivery address",
       emoji: "🛵",
-      bgGradient: "linear-gradient(135deg, #fff7ed 0%, #ffedd5 100%)",
-      borderColor: "#fed7aa",
-      textColor: "#9a3412",
-      subTextColor: "#c2410c",
-      iconColor: "#ea580c",
-      progressPercent: 80
+      bgGradient: "linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%)",
+      borderColor: "#93c5fd",
+      textColor: "#1e40af",
+      subTextColor: "#1d4ed8",
+      iconColor: "#2563eb",
+      progressPercent: 75
     };
   }
 
   if (rawStatus === "PROCESSING" || rawStatus === "PREPARING") {
-    const remaining = Math.max(8, 25 - elapsedMinutes);
     return {
-      title: "Food is Cooking Fresh",
-      subtitle: `Chef preparing dishes • Arriving in ~${remaining} mins`,
+      title: "Kitchen Preparing Food",
+      subtitle: "Chef is cooking your fresh delicacies right now",
       emoji: "🍳",
-      bgGradient: "linear-gradient(135deg, #fff7ed 0%, #ffedd5 100%)",
-      borderColor: "#fed7aa",
-      textColor: "#9a3412",
-      subTextColor: "#c2410c",
-      iconColor: "#ea580c",
-      progressPercent: 55
+      bgGradient: "linear-gradient(135deg, #fefce8 0%, #fef9c3 100%)",
+      borderColor: "#fde047",
+      textColor: "#854d0e",
+      subTextColor: "#a16207",
+      iconColor: "#ca8a04",
+      progressPercent: 45
     };
   }
 
-  if (rawStatus === "CONFIRMED") {
-    const remaining = Math.max(15, 30 - elapsedMinutes);
-    return {
-      title: "Kitchen Confirmed",
-      subtitle: `Order accepted • Arriving in ~${remaining} mins`,
-      emoji: "👨‍🍳",
-      bgGradient: "linear-gradient(135deg, #fff7ed 0%, #ffedd5 100%)",
-      borderColor: "#fed7aa",
-      textColor: "#9a3412",
-      subTextColor: "#c2410c",
-      iconColor: "#ea580c",
-      progressPercent: 35
-    };
-  }
-
-  // Default: PLACED / PENDING
-  const remaining = Math.max(5, 30 - elapsedMinutes);
   return {
-    title: "Estimated Live Delivery",
-    subtitle: `Arriving in ~${Math.max(1, remaining - 5)} - ${remaining} mins`,
+    title: "Order Placed",
+    subtitle: "Restaurant has received your order and is accepting it",
     emoji: "🛵",
     bgGradient: "linear-gradient(135deg, #fff7ed 0%, #ffedd5 100%)",
     borderColor: "#fed7aa",
@@ -278,12 +279,36 @@ export function mapApiOrderToDetails(apiOrder: any): OrderDetails {
   ];
 
   const addr = apiOrder.deliveryAddress;
+  let addrName = addr?.customerName;
+  let addrStreet = [addr?.addressLine1, addr?.addressLine2].filter(Boolean).join(", ");
+  let addrCityState = [addr?.district, addr?.state, addr?.pincode].filter(Boolean).join(", ");
+  let addrPhone = addr?.phoneNumber;
+
+  if (!addrStreet && typeof window !== "undefined") {
+    try {
+      const savedAddresses = JSON.parse(localStorage.getItem("vaathukadai_addresses") || "[]");
+      const def = savedAddresses.find((a: any) => a.isDefault) || savedAddresses[0];
+      if (def) {
+        addrName = addrName || def.name;
+        addrStreet = def.street || "";
+        addrCityState = def.cityState || [def.district, def.state, def.pincode].filter(Boolean).join(", ");
+        addrPhone = addrPhone || def.phone;
+      }
+    } catch (e) {}
+  }
+
+  const userPhone = typeof window !== "undefined" ? localStorage.getItem("user_phone") : "";
+
   const addressObj = {
-    name: addr?.customerName || "Customer",
-    street: [addr?.addressLine1, addr?.addressLine2].filter(Boolean).join(", ") || "Local Street Address",
-    cityState: [addr?.district, addr?.state, addr?.pincode].filter(Boolean).join(", ") || "Tamil Nadu, IN",
-    phone: addr?.phoneNumber || ""
+    name: addrName || "Customer",
+    street: addrStreet || "",
+    cityState: addrCityState || "",
+    phone: addrPhone || userPhone || ""
   };
+
+  const rawPaymentStatus = (apiOrder.paymentStatus || "").toUpperCase();
+  const isPaid = rawPaymentStatus === "PAID" || rawPaymentStatus === "SUCCESS";
+  const paymentMethodName = apiOrder.payments?.[0]?.paymentMethod || (isPaid ? "Razorpay Online Payment" : "Cash on Delivery (COD)");
 
   const items = Array.isArray(apiOrder.items) ? apiOrder.items.map((i: any) => ({
     name: i.product?.title || "Food Item",
@@ -303,8 +328,8 @@ export function mapApiOrderToDetails(apiOrder: any): OrderDetails {
     total: `₹${(apiOrder.grandTotal || 0).toFixed(2)}`,
     address: addressObj,
     payment: {
-      type: apiOrder.paymentStatus ? `Payment (${apiOrder.paymentStatus})` : "Cash / UPI on Delivery",
-      cardNo: "Local Street Delivery"
+      type: isPaid ? "Paid" : "Unpaid",
+      cardNo: paymentMethodName
     },
     steps,
     items

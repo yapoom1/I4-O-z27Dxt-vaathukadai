@@ -46,40 +46,14 @@ export function getImageUrl(source: unknown, fallback: string = "/images/placeho
 
 export interface ProductLike {
   thumbnail?: unknown;
+  media?: unknown[];
   image?: unknown;
   mediaUrl?: unknown;
   imageUrl?: unknown;
   images?: unknown[];
+  children?: unknown[];
   [key: string]: unknown;
 }
-
-const DISH_FALLBACK_MAP: Record<string, string> = {
-  "briyani": "/images/cat_biryani.png",
-  "biryani": "/images/cat_biryani.png",
-  "duck fry": "/images/cat_fry.jpg",
-  "duck gravy": "/images/cat_gravy.jpg",
-  "fry": "/images/cat_fry.jpg",
-  "gravy": "/images/cat_gravy.jpg",
-  "nattukozhi": "/images/cat_fresh_meat.jpg",
-  "chicken": "/images/cat_fresh_meat.jpg",
-  "mutton": "/images/cat_fresh_meat.jpg",
-  "meat": "/images/cat_fresh_meat.jpg",
-  "egg": "/images/cat_eggs.jpg",
-  "live": "/images/cat_live_birds.jpg",
-  "duck": "/images/cat_live_birds.jpg",
-  "soup": "/images/cat_soups.jpg",
-  "meals": "/images/cat_meals.jpg",
-  "meal": "/images/cat_meals.jpg",
-  "parotta": "/images/cat_parotta.jpg",
-  "veechu": "/images/cat_parotta.jpg",
-  "dosa": "/images/cat_dosa.png",
-  "roast": "/images/cat_dosa.png",
-  "idli": "/images/cat_breakfast_dinner.jpg",
-  "idly": "/images/cat_breakfast_dinner.jpg",
-  "noodle": "/images/cat_ricenoodles.jpg",
-  "rice": "/images/cat_ricenoodles.jpg",
-  "starter": "/images/cat_starter.jpg"
-};
 
 export function extractProductImage(product: unknown, fallback: string = "/images/placeholder.png"): string {
   if (!product || typeof product !== "object") return fallback;
@@ -89,6 +63,13 @@ export function extractProductImage(product: unknown, fallback: string = "/image
   if (prod.thumbnail) {
     const url = getImageUrl(prod.thumbnail, "");
     if (url) return url;
+  }
+
+  if (Array.isArray(prod.media) && prod.media.length > 0) {
+    for (const m of prod.media) {
+      const url = getImageUrl(m, "");
+      if (url) return url;
+    }
   }
 
   if (prod.image) {
@@ -107,17 +88,16 @@ export function extractProductImage(product: unknown, fallback: string = "/image
   }
 
   if (Array.isArray(prod.images) && prod.images.length > 0) {
-    const url = getImageUrl(prod.images[0], "");
-    if (url) return url;
+    for (const img of prod.images) {
+      const url = getImageUrl(img, "");
+      if (url) return url;
+    }
   }
 
-  // Check title against known food categories if no thumbnail URL is found
-  if (typeof prod.title === "string") {
-    const titleLower = prod.title.toLowerCase();
-    for (const [key, imagePath] of Object.entries(DISH_FALLBACK_MAP)) {
-      if (titleLower.includes(key)) {
-        return imagePath;
-      }
+  if (Array.isArray(prod.children) && prod.children.length > 0) {
+    for (const child of prod.children) {
+      const childUrl = extractProductImage(child, "");
+      if (childUrl) return childUrl;
     }
   }
 

@@ -13,9 +13,28 @@ interface HeroProps {
 
 export default function Hero({ searchQuery = "", onSearchChange, onSelectCategory }: HeroProps) {
   const [isLocationModalOpen, setIsLocationModalOpen] = useState(false);
-  const [pincode, setPincode] = useState("600001");
-  const [pincodeMessage, setPincodeMessage] = useState("Express Delivery Available in 30-35 Mins ⚡");
-  const [deliverySlot, setDeliverySlot] = useState("asap");
+  const [pincode, setPincode] = useState("637001");
+  const [pincodeMessage, setPincodeMessage] = useState("");
+
+  // Namakkal Service Areas
+  const namakkalAreas = [
+    { name: "Namakkal Town", pin: "637001" },
+    { name: "Rasipuram", pin: "637408" },
+    { name: "Tiruchengode", pin: "637211" },
+    { name: "Paramathi Velur", pin: "637207" },
+    { name: "Mohanur", pin: "637015" },
+    { name: "Sendamangalam", pin: "637409" }
+  ];
+
+  // Load saved delivery preference
+  React.useEffect(() => {
+    if (typeof window !== "undefined") {
+      const savedPin = localStorage.getItem("delivery_pincode");
+      if (savedPin) {
+        setPincode(savedPin);
+      }
+    }
+  }, []);
 
   const scrollToGrid = () => {
     if (typeof window !== "undefined") {
@@ -48,13 +67,42 @@ export default function Hero({ searchQuery = "", onSearchChange, onSelectCategor
     scrollToGrid();
   };
 
+  const validateAndSetPincode = (inputPin: string) => {
+    const clean = inputPin.replace(/\D/g, "").slice(0, 6);
+    setPincode(clean);
+    
+    if (clean.length === 6) {
+      if (clean.startsWith("637")) {
+        setPincodeMessage(`✓ Delivering to Namakkal District (${clean})`);
+        if (typeof window !== "undefined") {
+          localStorage.setItem("delivery_pincode", clean);
+        }
+      } else {
+        setPincodeMessage("Delivery is not available for this location");
+      }
+    } else {
+      setPincodeMessage("Please enter a valid 6-digit pincode.");
+    }
+  };
+
   const handleCheckPincode = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!pincode.trim() || pincode.trim().length < 6) {
-      setPincodeMessage("Please enter a valid 6-digit Tamil Nadu pincode.");
+    validateAndSetPincode(pincode);
+  };
+
+  const handleSelectArea = (pin: string) => {
+    validateAndSetPincode(pin);
+  };
+
+  const handleSavePreference = () => {
+    if (!pincode.startsWith("637") || pincode.length !== 6) {
+      setPincodeMessage("Delivery is not available for this location");
       return;
     }
-    setPincodeMessage(`✓ Serviceable! Fast delivery to Pincode ${pincode} in 30 Mins 🛵`);
+    if (typeof window !== "undefined") {
+      localStorage.setItem("delivery_pincode", pincode);
+    }
+    setIsLocationModalOpen(false);
   };
 
   return (
@@ -88,7 +136,7 @@ export default function Hero({ searchQuery = "", onSearchChange, onSelectCategor
           title="Change Delivery Location & Timing"
         >
           <MapPin size={18} className={styles.locationIcon} />
-          <span>Deliver to {pincode} (TN) 📍</span>
+          <span>Deliver to Namakkal ({pincode || "637001"}) 📍</span>
         </div>
         <div className={styles.searchBox}>
           <Search size={18} className={styles.searchIcon} />
@@ -117,7 +165,6 @@ export default function Hero({ searchQuery = "", onSearchChange, onSelectCategor
         {/* Card 1: Traditional Food & Meats */}
         <div className={styles.exploreCard} onClick={handleExploreDishes}>
           <div className={styles.cardContent}>
-            <span className={styles.discountBadge}>UP TO 30% OFF</span>
             <h3 className={styles.cardTitle}>TRADITIONAL DISHES</h3>
             <p className={styles.cardSubtitle}>Duck Fry, Nattukozhi Gravy, Kudal & Biryani</p>
             <button className={styles.exploreButton} type="button">
@@ -139,7 +186,6 @@ export default function Hero({ searchQuery = "", onSearchChange, onSelectCategor
         {/* Card 2: Fresh Meats & Seafood */}
         <div className={styles.exploreCard} onClick={handleExploreGroceries}>
           <div className={styles.cardContent}>
-            <span className={styles.discountBadge}>100% FRESH CUTS</span>
             <h3 className={styles.cardTitle}>FRESH MEATS</h3>
             <p className={styles.cardSubtitle}>Country Chicken, Mutton & Raw Kudal</p>
             <button className={styles.exploreButton} type="button">
@@ -162,22 +208,55 @@ export default function Hero({ searchQuery = "", onSearchChange, onSelectCategor
       {/* Pincode & Delivery Slot Serviceability Modal */}
       {isLocationModalOpen && (
         <div style={{ position: "fixed", inset: 0, zIndex: 1000, display: "flex", alignItems: "center", justifyContent: "center", backgroundColor: "rgba(0,0,0,0.6)", padding: "16px", backdropFilter: "blur(4px)" }}>
-          <div style={{ backgroundColor: "var(--card-bg)", width: "100%", maxWidth: "420px", borderRadius: "20px", padding: "20px", border: "1px solid var(--input-bg)", boxShadow: "0 20px 40px rgba(0,0,0,0.3)" }}>
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "16px" }}>
+          <div style={{ backgroundColor: "var(--card-bg)", width: "100%", maxWidth: "440px", borderRadius: "20px", padding: "24px", border: "1px solid var(--input-bg)", boxShadow: "0 20px 40px rgba(0,0,0,0.3)" }}>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "8px" }}>
               <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
                 <MapPin size={20} color="var(--accent-orange)" />
-                <h3 style={{ fontSize: "16px", fontWeight: 800, color: "var(--text-primary)", margin: 0 }}>Delivery Location & Slot</h3>
+                <h3 style={{ fontSize: "16px", fontWeight: 800, color: "var(--text-primary)", margin: 0 }}>Delivery Location (Namakkal)</h3>
               </div>
-              <button type="button" onClick={() => setIsLocationModalOpen(false)} style={{ border: "none", background: "none", cursor: "pointer", fontSize: "18px" }}>✕</button>
+              <button type="button" onClick={() => setIsLocationModalOpen(false)} style={{ border: "none", background: "none", cursor: "pointer", fontSize: "18px", color: "var(--text-secondary)" }}>✕</button>
+            </div>
+
+            <p style={{ fontSize: "12px", color: "var(--text-secondary)", margin: "0 0 16px 0", lineHeight: 1.4 }}>
+              📍 SDS delivers authentic traditional foods exclusively within <strong>Namakkal District (637xxx)</strong>.
+            </p>
+
+            {/* Quick Area Selector Chips */}
+            <div style={{ marginBottom: "16px" }}>
+              <span style={{ fontSize: "11px", fontWeight: 700, color: "var(--text-secondary)", textTransform: "uppercase", letterSpacing: "0.5px", display: "block", marginBottom: "8px" }}>
+                Select Namakkal Area:
+              </span>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: "6px" }}>
+                {namakkalAreas.map((area) => (
+                  <button
+                    key={area.pin}
+                    type="button"
+                    onClick={() => handleSelectArea(area.pin)}
+                    style={{
+                      padding: "6px 12px",
+                      borderRadius: "16px",
+                      fontSize: "12px",
+                      fontWeight: 700,
+                      cursor: "pointer",
+                      border: pincode === area.pin ? "1.5px solid var(--accent)" : "1px solid var(--input-bg)",
+                      backgroundColor: pincode === area.pin ? "rgba(10,66,52,0.08)" : "var(--input-bg)",
+                      color: pincode === area.pin ? "var(--accent)" : "var(--text-primary)",
+                      transition: "all 0.15s ease"
+                    }}
+                  >
+                    {area.name} ({area.pin})
+                  </button>
+                ))}
+              </div>
             </div>
 
             {/* Pincode Form */}
-            <form onSubmit={handleCheckPincode} style={{ display: "flex", gap: "8px", marginBottom: "12px" }}>
+            <form onSubmit={handleCheckPincode} style={{ display: "flex", gap: "8px", marginBottom: "8px" }}>
               <input
                 type="text"
-                placeholder="Enter 6-digit Pincode"
+                placeholder="Enter Namakkal Pincode (637xxx)"
                 value={pincode}
-                onChange={(e) => setPincode(e.target.value)}
+                onChange={(e) => setPincode(e.target.value.replace(/\D/g, "").slice(0, 6))}
                 maxLength={6}
                 style={{ flex: 1, padding: "10px 14px", borderRadius: "12px", border: "1px solid var(--input-bg)", backgroundColor: "var(--input-bg)", fontSize: "14px", fontWeight: 700, outline: "none", color: "var(--text-primary)" }}
               />
@@ -185,55 +264,22 @@ export default function Hero({ searchQuery = "", onSearchChange, onSelectCategor
                 type="submit"
                 style={{ padding: "10px 16px", borderRadius: "12px", backgroundColor: "var(--accent)", color: "#fff", border: "none", fontWeight: 750, fontSize: "13px", cursor: "pointer" }}
               >
-                Check
+                Verify
               </button>
             </form>
 
             {pincodeMessage && (
-              <div style={{ fontSize: "12px", fontWeight: 700, color: pincodeMessage.includes("✓") ? "#16a34a" : "#dc2626", marginBottom: "16px" }}>
+              <div style={{ fontSize: "12px", fontWeight: 700, color: pincodeMessage.startsWith("✓") ? "#16a34a" : "#dc2626", marginBottom: "16px", lineHeight: 1.4 }}>
                 {pincodeMessage}
               </div>
             )}
 
-            {/* Slot Selector */}
-            <div style={{ marginBottom: "20px" }}>
-              <h4 style={{ fontSize: "13px", fontWeight: 750, color: "var(--text-primary)", marginBottom: "8px" }}>Choose Delivery Slot</h4>
-              <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-                {[
-                  { id: "asap", title: "Deliver ASAP ⚡", desc: "Instant preparation & delivery in 30-35 mins" },
-                  { id: "lunch", title: "Schedule Lunch Slot 🍛", desc: "12:30 PM - 2:00 PM" },
-                  { id: "dinner", title: "Schedule Dinner Slot 🌙", desc: "7:30 PM - 9:30 PM" },
-                ].map((slot) => (
-                  <label
-                    key={slot.id}
-                    onClick={() => setDeliverySlot(slot.id)}
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "space-between",
-                      padding: "10px 14px",
-                      borderRadius: "12px",
-                      border: deliverySlot === slot.id ? "2px solid var(--accent)" : "1px solid var(--input-bg)",
-                      backgroundColor: deliverySlot === slot.id ? "rgba(10,66,52,0.04)" : "var(--card-bg)",
-                      cursor: "pointer"
-                    }}
-                  >
-                    <div>
-                      <div style={{ fontSize: "13px", fontWeight: 700, color: "var(--text-primary)" }}>{slot.title}</div>
-                      <div style={{ fontSize: "11px", color: "var(--text-secondary)", marginTop: "2px" }}>{slot.desc}</div>
-                    </div>
-                    <input type="radio" name="hero-slot" checked={deliverySlot === slot.id} readOnly />
-                  </label>
-                ))}
-              </div>
-            </div>
-
             <button
               type="button"
-              onClick={() => setIsLocationModalOpen(false)}
-              style={{ width: "100%", padding: "12px", borderRadius: "12px", backgroundColor: "#E86024", color: "#fff", border: "none", fontWeight: 800, fontSize: "14px", cursor: "pointer" }}
+              onClick={handleSavePreference}
+              style={{ width: "100%", padding: "12px", borderRadius: "12px", backgroundColor: "#E86024", color: "#fff", border: "none", fontWeight: 800, fontSize: "14px", cursor: "pointer", marginTop: "4px" }}
             >
-              Save Delivery Preference
+              Save Delivery Location
             </button>
           </div>
         </div>
