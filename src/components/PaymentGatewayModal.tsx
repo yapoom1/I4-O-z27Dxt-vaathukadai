@@ -90,7 +90,7 @@ export default function PaymentGatewayModal({
     } catch (err: any) {
       console.warn("Backend initiate payment note:", err);
       setIsProcessing(false);
-      alert("Online payment gateway is being configured on the backend server, or you are not logged in. Please select Cash on Delivery.");
+      alert("Unable to initiate online payment gateway. Please check your connection and try again.");
       onClose();
     }
   };

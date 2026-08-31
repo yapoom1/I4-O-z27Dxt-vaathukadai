@@ -91,8 +91,8 @@ export function saveOrderToLocalStorage({
       phone: addrPhone || userPhone || ""
     },
     payment: {
-      type: (paymentMethod || "").toLowerCase().includes("razorpay") || (paymentMethod || "").toLowerCase().includes("online") ? "Paid" : "Unpaid",
-      cardNo: paymentMethod || "Cash on Delivery (COD)"
+      type: "Paid",
+      cardNo: paymentMethod || "Razorpay Online Payment"
     },
     steps: [
       { title: "Order Placed", time: `${dateStr}, ${timeStr}`, completed: true },
@@ -308,7 +308,7 @@ export function mapApiOrderToDetails(apiOrder: any): OrderDetails {
 
   const rawPaymentStatus = (apiOrder.paymentStatus || "").toUpperCase();
   const isPaid = rawPaymentStatus === "PAID" || rawPaymentStatus === "SUCCESS";
-  const paymentMethodName = apiOrder.payments?.[0]?.paymentMethod || (isPaid ? "Razorpay Online Payment" : "Cash on Delivery (COD)");
+  const paymentMethodName = apiOrder.payments?.[0]?.paymentMethod || "Razorpay Online Payment";
 
   const items = Array.isArray(apiOrder.items) ? apiOrder.items.map((i: any) => ({
     name: i.product?.title || "Food Item",

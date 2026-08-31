@@ -3,7 +3,7 @@
 import React, { useState } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { ChevronLeft, MapPin, Banknote, ShieldCheck, CheckCircle2, Loader2, ArrowRight, Pencil, Trash2 } from "lucide-react";
+import { ChevronLeft, MapPin, ShieldCheck, CheckCircle2, Loader2, ArrowRight, Pencil, Trash2 } from "lucide-react";
 import MobileContainer from "@/components/MobileContainer";
 import BottomNav from "@/components/BottomNav";
 import { useCart, Address } from "@/context/CartContext";
@@ -40,7 +40,6 @@ export default function CheckoutPage() {
     }
   }, [isLoggedIn, router, setLoginModalOpen]);
 
-  const [paymentMode, setPaymentMode] = useState<"COD" | "RAZORPAY">("RAZORPAY");
   const [isAddAddressOpen, setIsAddAddressOpen] = useState(false);
   const [addressToEdit, setAddressToEdit] = useState<Address | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
@@ -98,130 +97,102 @@ export default function CheckoutPage() {
 
     setIsProcessing(true);
 
-    if (paymentMode === "COD") {
-      let finalOrderId = `ORD-${Math.floor(100000 + Math.random() * 900000)}`;
+    // Full Backend-Driven Razorpay Online Payment Integration with Graceful Test Fallback
+    try {
+      let key = "";
+      let razorpayOrderId = "";
+      let amount = totalAmount * 100;
+      let currency = "INR";
+      let storeName = "SDS - The Taste of Tamilnadu";
 
       try {
-        const res = await checkoutCartMut({ variables: { paymentMethod: "Cash on Delivery (COD)" } });
-        if (res?.data?.checkoutCart?.id) {
-          finalOrderId = res.data.checkoutCart.id;
+        const res = await initiateCartPaymentMut();
+        const initData = res?.data?.initiateCartPayment;
+        if (initData && initData.key) {
+          key = initData.key;
+          razorpayOrderId = initData.orderId;
+          currency = initData.currency || currency;
+          storeName = initData.name || storeName;
         }
-      } catch (e: any) {
-        console.warn("Backend checkout note:", e);
+      } catch (backendErr: any) {
+        console.warn("Backend Razorpay initiation note:", backendErr);
       }
 
-      saveOrderToLocalStorage({
-        orderId: finalOrderId,
-        items: cartItems,
-        subtotal,
-        shippingCost,
-        totalAmount,
-        selectedAddress,
-        paymentMethod: "Cash on Delivery (COD)",
-        paymentDetail: "Pay cash on delivery"
-      });
+      // If backend key is not returned or backend credentials fail authentication, use test key
+      const testKey = process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || "rzp_test_1DP5mmOlF5G5ag";
+      const finalKey = key || testKey;
 
-      setIsProcessing(false);
-      clearCart();
-      router.push(`/order/${finalOrderId}`);
-    } else {
-      // Full Backend-Driven Razorpay Online Payment Integration with Graceful Test Fallback
-      try {
-        let key = "";
-        let razorpayOrderId = "";
-        let amount = totalAmount * 100;
-        let currency = "INR";
-        let storeName = "SDS - The Taste of Tamilnadu";
+      await openRazorpayCheckout({
+        key: finalKey,
+        razorpayOrderId: razorpayOrderId || undefined,
+        amount: Math.round(totalAmount * 100),
+        currency: currency,
+        name: storeName,
+        customerName: selectedAddress?.name || user?.name || "Customer",
+        customerPhone: selectedAddress?.phone || user?.phone || "+918300125550",
+        customerEmail: user?.email || "sandhiyaduckshop@gmail.com",
+        onSuccess: async (rzpRes) => {
+          let finalOrderId = `ORD-${Math.floor(100000 + Math.random() * 900000)}`;
 
-        try {
-          const res = await initiateCartPaymentMut();
-          const initData = res?.data?.initiateCartPayment;
-          if (initData && initData.key) {
-            key = initData.key;
-            razorpayOrderId = initData.orderId;
-            currency = initData.currency || currency;
-            storeName = initData.name || storeName;
-          }
-        } catch (backendErr: any) {
-          console.warn("Backend Razorpay initiation note:", backendErr);
-        }
-
-        // If backend key is not returned or backend credentials fail authentication, use test key
-        const testKey = process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || "rzp_test_1DP5mmOlF5G5ag";
-        const finalKey = key || testKey;
-
-        await openRazorpayCheckout({
-          key: finalKey,
-          razorpayOrderId: razorpayOrderId || undefined,
-          amount: Math.round(totalAmount * 100),
-          currency: currency,
-          name: storeName,
-          customerName: selectedAddress?.name || user?.name || "Customer",
-          customerPhone: selectedAddress?.phone || user?.phone || "+918300125550",
-          customerEmail: user?.email || "sandhiyaduckshop@gmail.com",
-          onSuccess: async (rzpRes) => {
-            let finalOrderId = `ORD-${Math.floor(100000 + Math.random() * 900000)}`;
-
-            try {
-              if (rzpRes.razorpay_signature && razorpayOrderId) {
-                const verifyRes = await verifyCartPaymentMut({
-                  variables: {
-                    paymentId: rzpRes.razorpay_payment_id,
-                    signature: rzpRes.razorpay_signature,
-                    razorpayOrderId: rzpRes.razorpay_order_id || razorpayOrderId
-                  }
-                });
-                if (verifyRes?.data?.verifyCartPayment?.id) {
-                  finalOrderId = verifyRes.data.verifyCartPayment.id;
+          try {
+            if (rzpRes.razorpay_signature && razorpayOrderId) {
+              const verifyRes = await verifyCartPaymentMut({
+                variables: {
+                  paymentId: rzpRes.razorpay_payment_id,
+                  signature: rzpRes.razorpay_signature,
+                  razorpayOrderId: rzpRes.razorpay_order_id || razorpayOrderId
                 }
+              });
+              if (verifyRes?.data?.verifyCartPayment?.id) {
+                finalOrderId = verifyRes.data.verifyCartPayment.id;
               }
-
-              // Execute record payment mutation only if finalOrderId is a valid UUID
-              const isUuid = typeof finalOrderId === "string" && /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/.test(finalOrderId);
-              if (isUuid) {
-                await recordPaymentMut({
-                  variables: {
-                    orderId: finalOrderId,
-                    amount: amount / 100,
-                    paymentMethod: "Razorpay",
-                    transactionReference: rzpRes.razorpay_payment_id,
-                    status: "SUCCESS"
-                  }
-                });
-              }
-
-              const checkoutRes = await checkoutCartMut({ variables: { paymentMethod: "Razorpay Online Payment" } });
-              if (checkoutRes?.data?.checkoutCart?.id) {
-                finalOrderId = checkoutRes.data.checkoutCart.id;
-              }
-            } catch (e) {
-              console.warn("Backend payment verification note:", e);
             }
 
-            saveOrderToLocalStorage({
-              orderId: finalOrderId,
-              items: cartItems,
-              subtotal,
-              shippingCost,
-              totalAmount,
-              selectedAddress,
-              paymentMethod: "Razorpay Online Payment",
-              paymentDetail: `Razorpay Ref ID: ${rzpRes.razorpay_payment_id}`
-            });
+            // Execute record payment mutation only if finalOrderId is a valid UUID
+            const isUuid = typeof finalOrderId === "string" && /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/.test(finalOrderId);
+            if (isUuid) {
+              await recordPaymentMut({
+                variables: {
+                  orderId: finalOrderId,
+                  amount: amount / 100,
+                  paymentMethod: "Razorpay",
+                  transactionReference: rzpRes.razorpay_payment_id,
+                  status: "SUCCESS"
+                }
+              });
+            }
 
-            setIsProcessing(false);
-            clearCart();
-            router.push(`/order/${finalOrderId}`);
-          },
-          onDismiss: () => {
-            setIsProcessing(false);
+            const checkoutRes = await checkoutCartMut({ variables: { paymentMethod: "Razorpay Online Payment" } });
+            if (checkoutRes?.data?.checkoutCart?.id) {
+              finalOrderId = checkoutRes.data.checkoutCart.id;
+            }
+          } catch (e) {
+            console.warn("Backend payment verification note:", e);
           }
-        });
-      } catch (err: any) {
-        console.warn("Razorpay launch note:", err);
-        alert("Unable to launch Razorpay popup. Please try again or select Cash on Delivery.");
-        setIsProcessing(false);
-      }
+
+          saveOrderToLocalStorage({
+            orderId: finalOrderId,
+            items: cartItems,
+            subtotal,
+            shippingCost,
+            totalAmount,
+            selectedAddress,
+            paymentMethod: "Razorpay Online Payment",
+            paymentDetail: `Razorpay Ref ID: ${rzpRes.razorpay_payment_id}`
+          });
+
+          setIsProcessing(false);
+          clearCart();
+          router.push(`/order/${finalOrderId}`);
+        },
+        onDismiss: () => {
+          setIsProcessing(false);
+        }
+      });
+    } catch (err: any) {
+      console.warn("Razorpay launch note:", err);
+      alert("Unable to launch payment gateway. Please check your connection and try again.");
+      setIsProcessing(false);
     }
   };
 
@@ -373,41 +344,23 @@ export default function CheckoutPage() {
               </div>
             </div>
 
-            {/* Select Payment Method (STRICTLY COD OR RAZORPAY) */}
+            {/* Payment Method */}
             <div className={styles.sectionCard}>
               <div className={styles.sectionHeader}>
-                <span className={styles.sectionTitle}>Select Payment Method</span>
+                <span className={styles.sectionTitle}>Payment Method</span>
               </div>
 
               <div className={styles.paymentOptions}>
-                {/* Option 1: Razorpay Online */}
-                <div
-                  className={`${styles.paymentCard} ${paymentMode === "RAZORPAY" ? styles.paymentCardActive : ""}`}
-                  onClick={() => setPaymentMode("RAZORPAY")}
-                >
+                {/* Razorpay Online Payment */}
+                <div className={`${styles.paymentCard} ${styles.paymentCardActive}`} style={{ cursor: "default" }}>
                   <div className={styles.paymentIconGroup}>
                     <ShieldCheck size={22} color="#E86024" />
                     <div>
                       <div className={styles.paymentTitle}>Razorpay Online Payment</div>
-                      <div className={styles.paymentSub}>UPI, GPay, PhonePe, Paytm, Cards & NetBanking</div>
+                      <div className={styles.paymentSub}>UPI, GPay, PhonePe, Paytm, Cards & NetBanking (100% Secure)</div>
                     </div>
                   </div>
-                  <input type="radio" name="paymentMethod" checked={paymentMode === "RAZORPAY"} readOnly />
-                </div>
-
-                {/* Option 2: Cash on Delivery (COD) */}
-                <div
-                  className={`${styles.paymentCard} ${paymentMode === "COD" ? styles.paymentCardActive : ""}`}
-                  onClick={() => setPaymentMode("COD")}
-                >
-                  <div className={styles.paymentIconGroup}>
-                    <Banknote size={22} color="#E86024" />
-                    <div>
-                      <div className={styles.paymentTitle}>Cash on Delivery (COD)</div>
-                      <div className={styles.paymentSub}>Pay cash when food arrives at your doorstep</div>
-                    </div>
-                  </div>
-                  <input type="radio" name="paymentMethod" checked={paymentMode === "COD"} readOnly />
+                  <CheckCircle2 size={18} color="#E86024" />
                 </div>
               </div>
             </div>

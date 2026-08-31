@@ -8,7 +8,6 @@ import {
   ChevronLeft,
   CreditCard,
   Smartphone,
-  Banknote,
   Plus,
   Trash2,
   CheckCircle,
@@ -18,7 +17,7 @@ import styles from "./page.module.css";
 
 interface SavedPayment {
   id: string;
-  type: "UPI" | "CARD" | "COD";
+  type: "UPI" | "CARD";
   title: string;
   subtitle: string;
   isDefault?: boolean;
@@ -131,7 +130,6 @@ export default function PaymentMethodsPage() {
                 <div className={styles.iconBadge}>
                   {item.type === "UPI" && <Smartphone size={20} color="#e63946" />}
                   {item.type === "CARD" && <CreditCard size={20} color="#e63946" />}
-                  {item.type === "COD" && <Banknote size={20} color="#e63946" />}
                 </div>
 
                 <div className={styles.cardDetails}>
@@ -143,15 +141,13 @@ export default function PaymentMethodsPage() {
                 </div>
 
                 <div className={styles.actionRow} onClick={(e) => e.stopPropagation()}>
-                  {item.type !== "COD" && (
-                    <button
-                      onClick={() => handleDelete(item.id)}
-                      className={styles.deleteBtn}
-                      aria-label="Delete"
-                    >
-                      <Trash2 size={16} color="#999" />
-                    </button>
-                  )}
+                  <button
+                    onClick={() => handleDelete(item.id)}
+                    className={styles.deleteBtn}
+                    aria-label="Delete"
+                  >
+                    <Trash2 size={16} color="#999" />
+                  </button>
                 </div>
               </div>
             ))

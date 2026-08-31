@@ -332,9 +332,7 @@ export default function OrderDetailsPage({ params }: PageProps) {
                                   (data?.order?.paymentStatus || "").toUpperCase() === "SUCCESS" ||
                                   order.payment.type.toLowerCase() === "paid";
 
-              const paymentMethodDisplay = (data?.order?.payments?.[0]?.paymentMethod || order.payment.cardNo || "").toLowerCase().includes("razorpay")
-                ? "Razorpay Online Payment"
-                : "Cash on Delivery (COD)";
+              const paymentMethodDisplay = data?.order?.payments?.[0]?.paymentMethod || order.payment.cardNo || "Razorpay Online Payment";
 
               return (
                 <>
