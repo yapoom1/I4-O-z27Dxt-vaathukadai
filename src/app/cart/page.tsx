@@ -3,15 +3,11 @@
 import React, { useState } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { Plus, Minus, X, ChevronLeft, ShoppingBag, Loader2, MapPin, CreditCard, Banknote, Smartphone, CheckCircle2 } from "lucide-react";
+import { Plus, Minus, X, ChevronLeft, ShoppingBag } from "lucide-react";
 import MobileContainer from "@/components/MobileContainer";
 import BottomNav from "@/components/BottomNav";
 import { useCart } from "@/context/CartContext";
-import { useMutation } from "@apollo/client/react";
-import { CHECKOUT_CART } from "@/lib/queries";
-import { saveOrderToLocalStorage } from "@/lib/orderHelper";
 import AddAddressModal from "@/components/AddAddressModal";
-import PaymentGatewayModal from "@/components/PaymentGatewayModal";
 import styles from "./page.module.css";
 
 export default function MobileCartPage() {
@@ -24,62 +20,14 @@ export default function MobileCartPage() {
     shippingCost,
     appliedCoupon,
     discountAmount,
-    applyCoupon,
-    removeCoupon,
     addresses,
-    selectedAddressId,
-    selectAddress,
-    clearCart,
     isLoggedIn,
     setLoginModalOpen,
   } = useCart();
 
-  const [checkoutCart, { loading: checkoutLoading }] = useMutation<any>(CHECKOUT_CART);
-
-  const [isSelectingAddress, setIsSelectingAddress] = useState(false);
-  const [paymentMode, setPaymentMode] = useState<"COD" | "UPI" | "CARD">("COD");
   const [isAddAddressOpen, setIsAddAddressOpen] = useState(false);
-  const [isPaymentGatewayOpen, setIsPaymentGatewayOpen] = useState(false);
-
-  const selectedAddress = addresses.find((a) => a.id === selectedAddressId) || addresses.find((a) => a.isDefault) || addresses[0];
 
   const totalAmount = Math.max(0, subtotal - discountAmount + shippingCost);
-
-  const executeOrderCheckout = async (paymentInfo: { paymentMethod: string; paymentDetail: string }) => {
-    const orderId = `ORD-${Math.floor(100000 + Math.random() * 900000)}`;
-    saveOrderToLocalStorage({
-      orderId,
-      items: cartItems,
-      subtotal,
-      shippingCost,
-      totalAmount,
-      selectedAddress,
-      paymentMethod: paymentInfo.paymentMethod,
-      paymentDetail: paymentInfo.paymentDetail
-    });
-
-    try {
-      await checkoutCart({ variables: { paymentMethod: paymentInfo.paymentMethod } });
-    } catch (e: any) {
-      console.warn("Backend checkout note:", e);
-    }
-
-    clearCart();
-    router.push(`/order/${orderId}`);
-  };
-
-  const handleCheckout = () => {
-    if (paymentMode === "COD") {
-      executeOrderCheckout({
-        paymentMethod: "Cash on Delivery (COD)",
-        paymentDetail: "Pay on Delivery"
-      });
-    } else {
-      setIsPaymentGatewayOpen(true);
-    }
-  };
-
-
 
   return (
     <MobileContainer>
@@ -195,6 +143,8 @@ export default function MobileCartPage() {
                   if (!isLoggedIn) {
                     setLoginModalOpen(true);
                     router.push("/login");
+                  } else if (addresses.length === 0) {
+                    setIsAddAddressOpen(true);
                   } else {
                     router.push("/checkout");
                   }
@@ -211,6 +161,12 @@ export default function MobileCartPage() {
           </div>
         )}
       </main>
+
+      <AddAddressModal
+        isOpen={isAddAddressOpen}
+        onClose={() => setIsAddAddressOpen(false)}
+        onSuccess={() => router.push("/checkout")}
+      />
 
       <BottomNav />
     </MobileContainer>

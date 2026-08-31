@@ -361,12 +361,15 @@ const getCleanProductId = (id: string): string => {
       setLoginModalOpen(true);
       return;
     }
+
     setLocalCart((prev) => {
       const existingIndex = prev.findIndex((i) => i.id === item.id && i.size === item.size);
       if (existingIndex > -1) {
-        const updated = [...prev];
-        updated[existingIndex].quantity += 1;
-        return updated;
+        return prev.map((cartItem, idx) =>
+          idx === existingIndex
+            ? { ...cartItem, quantity: cartItem.quantity + 1 }
+            : cartItem
+        );
       }
       return [...prev, { ...item, quantity: 1 }];
     });
@@ -375,7 +378,6 @@ const getCleanProductId = (id: string): string => {
       try {
         const cleanId = getCleanProductId(item.id);
         await addToCartMut({ variables: { productId: cleanId, quantity: 1 } });
-        refetchCart();
       } catch (e) {
         console.warn("Backend sync note:", e);
       }
@@ -389,7 +391,6 @@ const getCleanProductId = (id: string): string => {
       try {
         const cleanId = getCleanProductId(id);
         await removeFromCartMut({ variables: { productId: cleanId } });
-        refetchCart();
       } catch (e) {
         console.warn("Backend sync note:", e);
       }
@@ -409,7 +410,6 @@ const getCleanProductId = (id: string): string => {
       try {
         const cleanId = getCleanProductId(id);
         await updateCartItemMut({ variables: { productId: cleanId, quantity } });
-        refetchCart();
       } catch (e) {
         console.warn("Backend sync note:", e);
       }

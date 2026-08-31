@@ -45,6 +45,13 @@ export default function CheckoutPage() {
   const [addressToEdit, setAddressToEdit] = useState<Address | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
 
+  // Auto open Add Address modal if user has no saved address
+  React.useEffect(() => {
+    if (isLoggedIn && addresses.length === 0) {
+      setIsAddAddressOpen(true);
+    }
+  }, [isLoggedIn, addresses.length]);
+
   const [checkoutCartMut] = useMutation<any>(CHECKOUT_CART);
   const [initiateCartPaymentMut] = useMutation<any>(INITIATE_CART_PAYMENT);
   const [verifyCartPaymentMut] = useMutation<any>(VERIFY_CART_PAYMENT);
@@ -67,10 +74,24 @@ export default function CheckoutPage() {
       return;
     }
 
+    // MANDATORY CHECK: Address must be added and valid before order placement or Razorpay
+    if (!selectedAddress || addresses.length === 0) {
+      alert("Please add a delivery address before placing your order.");
+      setIsAddAddressOpen(true);
+      return;
+    }
+
+    if (!selectedAddress.street?.trim() || !selectedAddress.phone?.trim()) {
+      alert("Your delivery address is incomplete. Please add/edit your address.");
+      setAddressToEdit(selectedAddress);
+      setIsAddAddressOpen(true);
+      return;
+    }
+
     if (selectedAddress?.pincode) {
       const cleanPin = selectedAddress.pincode.replace(/\D/g, "");
       if (cleanPin.length === 6 && !cleanPin.startsWith("637")) {
-        alert("Delivery is not available for this location");
+        alert("Delivery is not available for this location. We currently deliver to pincodes starting with 637.");
         return;
       }
     }
@@ -241,10 +262,10 @@ export default function CheckoutPage() {
           {/* Left Column: Address, Items & Payment Options */}
           <div>
             {/* Delivery Address Section */}
-            <div className={styles.sectionCard}>
+            <div className={styles.sectionCard} style={addresses.length === 0 ? { border: "1.5px solid #E86024" } : undefined}>
               <div className={styles.sectionHeader}>
                 <span className={styles.sectionTitle}>
-                  <MapPin size={18} color="#E86024" /> Delivery Address
+                  <MapPin size={18} color="#E86024" /> Delivery Address {addresses.length === 0 && <span style={{ color: "#E86024", fontSize: "11px", fontWeight: 700, marginLeft: "4px" }}>(Required)</span>}
                 </span>
                 <button className={styles.btnAction} onClick={() => { setAddressToEdit(null); setIsAddAddressOpen(true); }}>
                   + Add New
@@ -252,14 +273,19 @@ export default function CheckoutPage() {
               </div>
 
               {addresses.length === 0 ? (
-                <div style={{ padding: "16px", borderRadius: "12px", border: "1px dashed var(--input-bg)", textAlign: "center" }}>
-                  <p style={{ fontSize: "12px", color: "var(--text-secondary)", margin: "0 0 8px 0" }}>No delivery address saved yet.</p>
+                <div style={{ padding: "20px 16px", borderRadius: "12px", border: "1.5px dashed #E86024", textAlign: "center", backgroundColor: "rgba(232, 96, 36, 0.04)" }}>
+                  <div style={{ color: "#E86024", fontWeight: 700, fontSize: "14px", marginBottom: "4px" }}>
+                    ⚠️ Delivery Address Required
+                  </div>
+                  <p style={{ fontSize: "12px", color: "var(--text-secondary)", margin: "0 0 12px 0" }}>
+                    You must enter a delivery address before checkout and order placement.
+                  </p>
                   <button
                     type="button"
                     onClick={() => { setAddressToEdit(null); setIsAddAddressOpen(true); }}
-                    style={{ background: "#E86024", color: "#fff", padding: "8px 16px", borderRadius: "8px", border: "none", fontSize: "12px", fontWeight: 700, cursor: "pointer" }}
+                    style={{ background: "#E86024", color: "#fff", padding: "9px 18px", borderRadius: "8px", border: "none", fontSize: "12px", fontWeight: 700, cursor: "pointer", boxShadow: "0 2px 8px rgba(232, 96, 36, 0.25)" }}
                   >
-                    + Add New Address
+                    + Add Delivery Address Now
                   </button>
                 </div>
               ) : (
@@ -418,11 +444,16 @@ export default function CheckoutPage() {
               <button
                 type="button"
                 className={styles.placeOrderBtn}
-                onClick={handlePlaceOrder}
+                onClick={addresses.length === 0 || !selectedAddress ? () => { setAddressToEdit(null); setIsAddAddressOpen(true); } : handlePlaceOrder}
                 disabled={isProcessing}
               >
                 {isProcessing ? (
                   <Loader2 size={18} style={{ animation: "spin 1s linear infinite" }} />
+                ) : addresses.length === 0 || !selectedAddress ? (
+                  <>
+                    <span>+ Add Delivery Address to Place Order</span>
+                    <ArrowRight size={16} />
+                  </>
                 ) : (
                   <>
                     <span>Place Order • ₹{totalAmount.toFixed(2)}</span>

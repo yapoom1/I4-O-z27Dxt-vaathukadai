@@ -151,7 +151,7 @@ export default function ProductGrid({
 }: ProductGridProps) {
   const { data, loading, error } = useQuery<any>(GET_PRODUCTS, {
     skip: !!products && products.length > 0,
-    fetchPolicy: "network-only",
+    fetchPolicy: "cache-first",
     errorPolicy: "ignore"
   });
 
@@ -211,7 +211,7 @@ export default function ProductGrid({
     });
   }
 
-  if (loading && (!products || products.length === 0)) {
+  if (loading && rawProducts.length === 0) {
     return (
       <div className={styles.gridContainer}>
         <p style={{ textAlign: "center", padding: "20px", color: "var(--text-secondary)" }}>
@@ -221,7 +221,7 @@ export default function ProductGrid({
     );
   }
 
-  if (error && (!products || products.length === 0)) {
+  if (error && rawProducts.length === 0) {
     return (
       <div className={styles.gridContainer}>
         <p style={{ textAlign: "center", padding: "20px", color: "var(--text-secondary)" }}>

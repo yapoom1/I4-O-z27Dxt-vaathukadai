@@ -9,9 +9,10 @@ interface AddAddressModalProps {
   isOpen: boolean;
   onClose: () => void;
   addressToEdit?: Address | null;
+  onSuccess?: () => void;
 }
 
-export default function AddAddressModal({ isOpen, onClose, addressToEdit }: AddAddressModalProps) {
+export default function AddAddressModal({ isOpen, onClose, addressToEdit, onSuccess }: AddAddressModalProps) {
   const { addAddress, updateAddress, isLoggedIn, setLoginModalOpen } = useCart();
 
   const [tag, setTag] = useState<"Home" | "Work" | "Other">("Home");
@@ -139,6 +140,9 @@ export default function AddAddressModal({ isOpen, onClose, addressToEdit }: AddA
     setPincode("");
     setPhone("");
     onClose();
+    if (onSuccess) {
+      onSuccess();
+    }
   };
 
   return (

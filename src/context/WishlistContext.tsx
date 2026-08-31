@@ -34,17 +34,11 @@ export function WishlistProvider({ children }: { children: React.ReactNode }) {
   // Load wishlist from localStorage on mount to prevent SSR hydration mismatch
   useEffect(() => {
     try {
-      const token = typeof window !== "undefined" ? localStorage.getItem("token") : null;
-      if (!token) {
-        setWishlistItems([]);
-        localStorage.removeItem("vaathukadai_wishlist");
-      } else {
-        const saved = localStorage.getItem("vaathukadai_wishlist");
-        if (saved) {
-          const parsed = JSON.parse(saved);
-          if (Array.isArray(parsed) && parsed.length > 0) {
-            setWishlistItems(parsed);
-          }
+      const saved = localStorage.getItem("vaathukadai_wishlist");
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          setWishlistItems(parsed);
         }
       }
     } catch {
@@ -77,12 +71,7 @@ export function WishlistProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (!isInitialized) return;
     try {
-      const token = typeof window !== "undefined" ? localStorage.getItem("token") : null;
-      if (!token) {
-        localStorage.removeItem("vaathukadai_wishlist");
-      } else {
-        localStorage.setItem("vaathukadai_wishlist", JSON.stringify(wishlistItems));
-      }
+      localStorage.setItem("vaathukadai_wishlist", JSON.stringify(wishlistItems));
     } catch {
       // Ignore localStorage errors
     }
@@ -93,8 +82,6 @@ export function WishlistProvider({ children }: { children: React.ReactNode }) {
   };
 
   const toggleWishlist = (product: Record<string, unknown>) => {
-    const token = typeof window !== "undefined" ? localStorage.getItem("token") : null;
-    if (!token) return;
     if (!product || typeof product.id !== "string") return;
     const prodId = product.id;
     const exists = wishlistItems.some((item) => item.id === prodId);

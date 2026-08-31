@@ -258,11 +258,14 @@ export default function CartSidebar() {
                   className={styles.checkoutBtn} 
                   type="button" 
                   onClick={() => {
-                    setSidebarOpen(false);
                     if (!isLoggedIn) {
+                      setSidebarOpen(false);
                       setLoginModalOpen(true);
                       router.push("/login");
+                    } else if (addresses.length === 0) {
+                      setIsAddAddressOpen(true);
                     } else {
+                      setSidebarOpen(false);
                       router.push("/checkout");
                     }
                   }}
@@ -286,6 +289,10 @@ export default function CartSidebar() {
         onClose={() => {
           setIsAddAddressOpen(false);
           setAddressToEdit(null);
+        }}
+        onSuccess={() => {
+          setSidebarOpen(false);
+          router.push("/checkout");
         }}
         addressToEdit={addressToEdit}
       />

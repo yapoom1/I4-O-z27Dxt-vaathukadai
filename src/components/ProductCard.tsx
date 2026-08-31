@@ -134,6 +134,7 @@ export default function ProductCard({ product }: ProductCardProps) {
         
         {/* Floating Like Action */}
         <button
+          type="button"
           className={`${styles.likeButton} ${liked ? styles.liked : ""}`}
           onClick={handleLike}
           aria-label={liked ? "Unlike product" : "Like product"}
@@ -150,6 +151,7 @@ export default function ProductCard({ product }: ProductCardProps) {
         {/* Floating Cart Action */}
         <div className={styles.cartActionWrapper}>
           <button
+            type="button"
             className={styles.cartButton}
             onClick={handleAddToCartClick}
             aria-label="Add to cart"
