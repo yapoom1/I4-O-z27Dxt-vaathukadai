@@ -4,6 +4,7 @@ import React, { useState, useEffect } from "react";
 import { X, MapPin, Home, Briefcase, Tag } from "lucide-react";
 import { useCart, Address } from "@/context/CartContext";
 import styles from "./AddAddressModal.module.css";
+import MapLocationPicker from "./MapLocationPicker";
 
 interface AddAddressModalProps {
   isOpen: boolean;
@@ -24,6 +25,10 @@ export default function AddAddressModal({ isOpen, onClose, addressToEdit, onSucc
   const [pincode, setPincode] = useState("");
   const [phone, setPhone] = useState("");
   const [isDefault, setIsDefault] = useState(true);
+  // New state for map picker
+  const [showMapPicker, setShowMapPicker] = useState(false);
+  const [selectedLocation, setSelectedLocation] = useState<{address:string; latitude:number; longitude:number; placeId:string} | null>(null);
+
 
   useEffect(() => {
     if (addressToEdit) {
@@ -115,6 +120,9 @@ export default function AddAddressModal({ isOpen, onClose, addressToEdit, onSucc
         country: addressToEdit.country || "India",
         phone: phone.trim(),
         isDefault: isDefault,
+        latitude: selectedLocation?.latitude,
+        longitude: selectedLocation?.longitude,
+        placeId: selectedLocation?.placeId,
       });
     } else {
       addAddress({
@@ -128,6 +136,9 @@ export default function AddAddressModal({ isOpen, onClose, addressToEdit, onSucc
         country: "India",
         phone: phone.trim(),
         isDefault: isDefault,
+        latitude: selectedLocation?.latitude,
+        longitude: selectedLocation?.longitude,
+        placeId: selectedLocation?.placeId,
       });
     }
 
@@ -139,6 +150,7 @@ export default function AddAddressModal({ isOpen, onClose, addressToEdit, onSucc
     setState("");
     setPincode("");
     setPhone("");
+    setSelectedLocation(null);
     onClose();
     if (onSuccess) {
       onSuccess();
@@ -186,6 +198,39 @@ export default function AddAddressModal({ isOpen, onClose, addressToEdit, onSucc
 
         {/* Form */}
         <form onSubmit={handleSubmit} className={styles.form}>
+          {/* Button to open map picker */}
+          <button type="button" className={styles.mapBtn} onClick={() => setShowMapPicker(true)}>
+            Select on Map
+          </button>
+          {showMapPicker && (
+            <MapLocationPicker
+              isOpen={showMapPicker}
+              onClose={() => setShowMapPicker(false)}
+              onSelect={(data) => {
+                setSelectedLocation(data);
+                setFlatStreet(data.address);
+                
+                // Attempt to extract pincode (6 digits)
+                const pinMatch = data.address.match(/\b\d{6}\b/);
+                if (pinMatch) {
+                  setPincode(pinMatch[0]);
+                }
+                
+                // Attempt to extract state
+                if (data.address.includes("Tamil Nadu")) {
+                  setState("Tamil Nadu");
+                }
+                
+                // Extract possible district/city
+                if (data.address.includes("Chennai")) {
+                  setDistrict("Chennai");
+                }
+                
+                setShowMapPicker(false);
+              }}
+              initialPosition={selectedLocation ? { lat: selectedLocation.latitude, lng: selectedLocation.longitude } : undefined}
+            />
+          )}
           <div className={styles.inputField}>
             <label>Recipient Name *</label>
             <input

@@ -7,10 +7,14 @@ import MobileContainer from "@/components/MobileContainer";
 import BottomNav from "@/components/BottomNav";
 import { useCart } from "@/context/CartContext";
 import { ChevronLeft, HelpCircle, Check, MapPin, CreditCard, RotateCcw, Clock, Receipt } from "lucide-react";
-import { OrderDetails, mapApiOrderToDetails, cancelOrderInStorage, calculateOrderETA } from "@/lib/orderHelper";
-import { useQuery, useMutation } from "@apollo/client/react";
-import { GET_ORDER_BY_ID, UPDATE_ORDER_DELIVERY_STATUS } from "@/lib/queries";
+import { OrderDetails, mapApiOrderToDetails, calculateOrderETA, buildStepsFromStatus } from "@/lib/orderHelper";
+import { useQuery } from "@apollo/client/react";
+import { GET_ORDER_BY_ID } from "@/lib/queries";
 import styles from "./page.module.css";
+
+// UUID v4 pattern check — backend rejects anything that is not a valid UUID
+const isValidUUID = (id: string) =>
+  /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/.test(id);
 
 interface PageProps {
   params: Promise<{ id: string }>;
@@ -20,16 +24,16 @@ export default function OrderDetailsPage({ params }: PageProps) {
   const router = useRouter();
   const resolvedParams = React.use(params);
   const id = resolvedParams.id;
-  const { addToCart, setSidebarOpen, addresses, user } = useCart();
+  const { addToCart, updateQuantity, setSidebarOpen, addresses, user } = useCart();
 
   const [order, setOrder] = useState<OrderDetails | null>(null);
   const [nowTick, setNowTick] = useState<number>(Date.now());
-  const [updateDeliveryStatus] = useMutation<any>(UPDATE_ORDER_DELIVERY_STATUS);
 
-  // Real-time backend live polling every 5 seconds
+  // Real-time backend live polling every 5 seconds.
+  // Skip only for locally-generated ORD-XXXXXX IDs that will never be in the backend.
   const { data } = useQuery<any>(GET_ORDER_BY_ID, {
     variables: { id },
-    skip: !id || id.length < 10,
+    skip: !id || id.startsWith("ORD-"),
     pollInterval: 5000,
     errorPolicy: "ignore",
     fetchPolicy: "network-only"
@@ -54,6 +58,10 @@ export default function OrderDetailsPage({ params }: PageProps) {
       const found = savedOrders.find((o) => o.id === id);
 
       if (found) {
+        // Rebuild steps dynamically from the stored status — never use the stale
+        // baked-in steps from localStorage which were written at order-placement time.
+        found.steps = buildStepsFromStatus(found.status || "Order Placed", found.date, found.time);
+
         // If legacy mock address was saved in this order, dynamically replace with real address
         if (
           found.address.street === "Main St, Sector 4" || 
@@ -81,15 +89,27 @@ export default function OrderDetailsPage({ params }: PageProps) {
     }
   }, [id, data]);
 
-  const handleReorder = () => {
-    if (!order || !order.items) return;
-    order.items.forEach((item) => {
-      const rawPrice = item.price;
-      const numPrice = typeof rawPrice === "number" ? rawPrice : (parseFloat(String(rawPrice).replace(/[^\d.]/g, "")) || 180);
-      const displayPriceStr = typeof rawPrice === "string" && rawPrice.startsWith("₹") ? rawPrice : `₹${numPrice}`;
+  const handleReorder = async () => {
+    if (!order || !order.items || order.items.length === 0) return;
 
-      addToCart({
-        id: `${item.name.toLowerCase().replace(/\s+/g, "-")}-${Date.now()}`,
+    for (const item of order.items) {
+      const rawPrice = item.price;
+      // numericPrice is always per-unit. The price string may be a line total
+      // for backend orders, so always derive the display price from numericPrice.
+      const numPrice = typeof item.numericPrice === "number" && item.numericPrice > 0
+        ? item.numericPrice
+        : (parseFloat(String(rawPrice).replace(/[^\d.]/g, "")) || 180);
+      const displayPriceStr = `₹${numPrice.toFixed(2)}`;
+      const itemQty = item.quantity && item.quantity > 0 ? item.quantity : 1;
+
+      // Only use UUIDs for backend sync. Slug-based IDs cannot be stored in DB.
+      const rawId = item.id || "";
+      const itemId = isValidUUID(rawId)
+        ? rawId
+        : item.name.toLowerCase().replace(/[^a-z0-9]/g, "-");
+
+      await addToCart({
+        id: itemId,
         name: item.name,
         subtitle: "",
         price: displayPriceStr,
@@ -98,45 +118,14 @@ export default function OrderDetailsPage({ params }: PageProps) {
         size: item.size || "Standard",
         color: "Default"
       });
-    });
-    setSidebarOpen(true);
-    router.push("/cart");
-  };
 
-  const handleCancelOrder = async () => {
-    if (!order) return;
-    const confirmCancel = window.confirm("Are you sure you want to cancel this food order?");
-    if (!confirmCancel) return;
-
-    const isUuid = typeof order.id === "string" && /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/.test(order.id);
-    if (isUuid) {
-      try {
-        await updateDeliveryStatus({
-          variables: {
-            orderId: order.id,
-            status: "CANCELLED"
-          }
-        });
-      } catch (err) {
-        console.warn("Backend cancel order note:", err);
+      if (itemQty > 1) {
+        await updateQuantity(itemId, item.size || "Standard", "Default", itemQty);
       }
     }
 
-    cancelOrderInStorage(order.id);
-    setOrder((prev) => {
-      if (!prev) return null;
-      const nowStr = new Date().toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" });
-      return {
-        ...prev,
-        status: "Cancelled",
-        steps: [
-          { title: "Order Placed", time: prev.time, completed: true },
-          { title: "Order Cancelled", time: nowStr, completed: true, active: true }
-        ]
-      };
-    });
-
-    alert("Your order has been cancelled successfully.");
+    setSidebarOpen(true);
+    router.push("/cart");
   };
 
   if (!order) {
@@ -320,6 +309,8 @@ export default function OrderDetailsPage({ params }: PageProps) {
           <div className={styles.rightCol}>
             {/* Delivery address */}
             {(() => {
+              // deliveryAddress is null in backend for this order — detect that clearly.
+              const hasRealAddress = !!data?.order?.deliveryAddress;
               const activeAddr = addresses.find(a => a.isDefault) || addresses[0];
               const displayAddressName = (order.address.name && order.address.name !== "Customer") 
                 ? order.address.name 
@@ -332,7 +323,21 @@ export default function OrderDetailsPage({ params }: PageProps) {
                                   (data?.order?.paymentStatus || "").toUpperCase() === "SUCCESS" ||
                                   order.payment.type.toLowerCase() === "paid";
 
-              const paymentMethodDisplay = data?.order?.payments?.[0]?.paymentMethod || order.payment.cardNo || "Razorpay Online Payment";
+              // Normalize raw backend payment method strings to friendly labels.
+              // Prefer the Razorpay payment record if multiple payments exist.
+              const normalizePaymentMethod = (method: string) => {
+                const m = (method || "").toUpperCase();
+                if (m === "RAZORPAY" || m === "ONLINE") return "Razorpay Online Payment";
+                if (m === "COD" || m === "CASH") return "Cash on Delivery";
+                if (m === "WALLET") return "Wallet";
+                return method || "Razorpay Online Payment";
+              };
+              const bestPayment = data?.order?.payments?.find((p: any) =>
+                ["RAZORPAY", "Razorpay"].includes(p.paymentMethod)
+              ) || data?.order?.payments?.[0];
+              const paymentMethodDisplay = normalizePaymentMethod(
+                bestPayment?.paymentMethod || order.payment.cardNo || "Razorpay Online Payment"
+              );
 
               return (
                 <>
@@ -341,6 +346,11 @@ export default function OrderDetailsPage({ params }: PageProps) {
                       <MapPin size={18} strokeWidth={2} className={styles.sectionIcon} />
                       <h3 className={styles.cardTitleInline}>Shipping Address</h3>
                     </div>
+                    {!hasRealAddress && (
+                      <p style={{ fontSize: "11px", color: "#d97706", fontWeight: 600, marginBottom: "6px", background: "#fef9c3", padding: "4px 8px", borderRadius: "6px" }}>
+                        ⚠️ Delivery address was not saved with this order
+                      </p>
+                    )}
                     <div className={styles.addressMeta}>
                       <h4 className={styles.addressName}>{displayAddressName}</h4>
                       {displayAddressStreet && <p className={styles.addressText}>{displayAddressStreet}</p>}
@@ -403,8 +413,8 @@ export default function OrderDetailsPage({ params }: PageProps) {
               </div>
             </div>
 
-            {/* Action Buttons: Reorder & Cancel */}
-            <div style={{ marginTop: 16, display: "flex", flexDirection: "column", gap: "10px" }}>
+            {/* Action Buttons: Reorder */}
+            <div style={{ marginTop: 16 }}>
               <button
                 type="button"
                 onClick={handleReorder}
@@ -429,27 +439,6 @@ export default function OrderDetailsPage({ params }: PageProps) {
                 <RotateCcw size={16} />
                 <span>Reorder These Dishes</span>
               </button>
-
-              {order.status !== "Delivered" && order.status !== "Cancelled" && (
-                <button
-                  type="button"
-                  onClick={handleCancelOrder}
-                  style={{
-                    width: "100%",
-                    padding: "14px 20px",
-                    background: "rgba(220, 38, 38, 0.08)",
-                    border: "1.5px solid rgba(220, 38, 38, 0.3)",
-                    color: "#dc2626",
-                    fontWeight: 600,
-                    borderRadius: "12px",
-                    fontSize: "15px",
-                    cursor: "pointer",
-                    transition: "all 0.2s ease"
-                  }}
-                >
-                  Cancel Food Order
-                </button>
-              )}
             </div>
           </div>
 

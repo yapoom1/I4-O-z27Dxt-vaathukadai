@@ -5,15 +5,22 @@ import { useRouter } from "next/navigation";
 import Image from "next/image";
 import MobileContainer from "@/components/MobileContainer";
 import BottomNav from "@/components/BottomNav";
-import { ChevronLeft, ShoppingBag } from "lucide-react";
-import { OrderDetails, mapApiOrderToDetails, cancelOrderInStorage } from "@/lib/orderHelper";
-import { useQuery, useMutation } from "@apollo/client/react";
-import { GET_MY_ORDERS, UPDATE_ORDER_DELIVERY_STATUS } from "@/lib/queries";
+import { ChevronLeft, ShoppingBag, RotateCcw } from "lucide-react";
+import { OrderDetails, mapApiOrderToDetails } from "@/lib/orderHelper";
+import { useQuery } from "@apollo/client/react";
+import { GET_MY_ORDERS } from "@/lib/queries";
+import { useCart } from "@/context/CartContext";
 import styles from "./page.module.css";
 
+// UUID v4 pattern check — backend rejects anything that is not a valid UUID
+const isValidUUID = (id: string) =>
+  /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/.test(id);
+
 interface OrderItem {
+  id?: string;
   name: string;
   price: string;
+  numericPrice?: number;
   image: string;
   size: string;
   quantity: number;
@@ -31,6 +38,7 @@ interface OrderData {
 
 export default function MyOrdersPage() {
   const router = useRouter();
+  const { addToCart, updateQuantity, setSidebarOpen } = useCart();
   const [activeTab, setActiveTab] = useState<"Active" | "Completed" | "Cancelled">("Active");
   const [orders, setOrders] = useState<OrderData[]>([]);
 
@@ -39,50 +47,47 @@ export default function MyOrdersPage() {
     fetchPolicy: "network-only"
   });
 
-  const [updateDeliveryStatus] = useMutation<any>(UPDATE_ORDER_DELIVERY_STATUS);
-
-  const handleCancelOrder = async (orderId: string, e: React.MouseEvent) => {
+  const handleReorderOrder = async (order: OrderData, e: React.MouseEvent) => {
     e.stopPropagation();
-    const confirmed = window.confirm("Are you sure you want to cancel this order?");
-    if (!confirmed) return;
+    if (!order || !order.items || order.items.length === 0) return;
 
-    // 1. Try DB Mutation if UUID
-    const isUuid = typeof orderId === "string" && /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/.test(orderId);
-    if (isUuid) {
-      try {
-        await updateDeliveryStatus({
-          variables: {
-            orderId,
-            status: "CANCELLED"
-          }
-        });
-      } catch (err) {
-        console.warn("Backend cancel order note:", err);
+    for (const item of order.items) {
+      const rawPrice = item.price;
+      // numericPrice is always per-unit. Always derive from it, not the price string.
+      const numPrice = typeof item.numericPrice === "number" && item.numericPrice > 0
+        ? item.numericPrice
+        : (parseFloat(String(rawPrice).replace(/[^\d.]/g, "")) || 180);
+      const displayPriceStr = `₹${numPrice.toFixed(2)}`;
+      const itemQty = item.quantity && item.quantity > 0 ? item.quantity : 1;
+
+      // Only use UUIDs for backend sync. Slug-based IDs (from old localStorage orders)
+      // cannot be stored in the backend DB (backend expects UUID for productId).
+      const rawId = item.id || "";
+      const itemId = isValidUUID(rawId)
+        ? rawId
+        : item.name.toLowerCase().replace(/[^a-z0-9]/g, "-"); // local-only fallback
+
+      // Add once to create the cart entry, then update quantity if qty > 1.
+      // This avoids the race condition of firing multiple concurrent addToCartMut calls.
+      await addToCart({
+        id: itemId,
+        name: item.name,
+        subtitle: "",
+        price: displayPriceStr,
+        numericPrice: numPrice,
+        image: item.image || "/images/placeholder.png",
+        size: item.size || "Standard",
+        color: "Default"
+      });
+
+      // If qty > 1, update to the correct quantity in one shot
+      if (itemQty > 1) {
+        await updateQuantity(itemId, item.size || "Standard", "Default", itemQty);
       }
     }
 
-    // 2. Update local storage
-    cancelOrderInStorage(orderId);
-
-    // 3. Optimistic UI update
-    setOrders((prev) =>
-      prev.map((o) =>
-        o.id === orderId
-          ? {
-              ...o,
-              status: "Cancelled",
-              statusMessage: "Order cancelled",
-              actionText: "View Details"
-            }
-          : o
-      )
-    );
-
-    try {
-      await refetch();
-    } catch (err) {}
-
-    alert("Your order has been cancelled successfully.");
+    setSidebarOpen(true);
+    router.push("/cart");
   };
 
   useEffect(() => {
@@ -253,15 +258,26 @@ export default function MyOrdersPage() {
                     <span className={styles.totalValue}>{order.total}</span>
                   </div>
                   <div style={{ display: "flex", gap: "8px", alignItems: "center" }}>
-                    {order.status !== "Delivered" && order.status !== "Cancelled" && (
-                      <button
-                        onClick={(e) => handleCancelOrder(order.id, e)}
-                        className={styles.cancelBtn}
-                        type="button"
-                      >
-                        Cancel Order
-                      </button>
-                    )}
+                    <button
+                      onClick={(e) => handleReorderOrder(order, e)}
+                      type="button"
+                      style={{
+                        padding: "8px 14px",
+                        background: "#0a4234",
+                        color: "#ffffff",
+                        border: "none",
+                        borderRadius: "8px",
+                        fontSize: "13px",
+                        fontWeight: 700,
+                        cursor: "pointer",
+                        display: "flex",
+                        alignItems: "center",
+                        gap: "6px"
+                      }}
+                    >
+                      <RotateCcw size={14} />
+                      <span>Reorder</span>
+                    </button>
                     <button
                       onClick={(e) => {
                         e.stopPropagation();

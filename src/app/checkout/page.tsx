@@ -8,7 +8,7 @@ import MobileContainer from "@/components/MobileContainer";
 import BottomNav from "@/components/BottomNav";
 import { useCart, Address } from "@/context/CartContext";
 import { useMutation } from "@apollo/client/react";
-import { CHECKOUT_CART, INITIATE_CART_PAYMENT, RECORD_PAYMENT, VERIFY_CART_PAYMENT } from "@/lib/queries";
+import { CHECKOUT_CART, INITIATE_CART_PAYMENT, RECORD_PAYMENT, VERIFY_CART_PAYMENT, CLEAR_CART, ADD_TO_CART } from "@/lib/queries";
 import { saveOrderToLocalStorage } from "@/lib/orderHelper";
 import { openRazorpayCheckout } from "@/lib/razorpay";
 import AddAddressModal from "@/components/AddAddressModal";
@@ -29,16 +29,19 @@ export default function CheckoutPage() {
     clearCart,
     user,
     isLoggedIn,
+    isAuthReady,
     setLoginModalOpen,
   } = useCart();
 
-  // Guard: Redirect unauthenticated guest users to login immediately
+  // Guard: Redirect unauthenticated guest users to login only after auth state is ready
   React.useEffect(() => {
-    if (!isLoggedIn) {
+    if (!isAuthReady) return;
+    const token = typeof window !== "undefined" ? localStorage.getItem("token") : null;
+    if (!isLoggedIn && !token) {
       setLoginModalOpen(true);
       router.push("/login");
     }
-  }, [isLoggedIn, router, setLoginModalOpen]);
+  }, [isLoggedIn, isAuthReady, router, setLoginModalOpen]);
 
   const [isAddAddressOpen, setIsAddAddressOpen] = useState(false);
   const [addressToEdit, setAddressToEdit] = useState<Address | null>(null);
@@ -55,6 +58,12 @@ export default function CheckoutPage() {
   const [initiateCartPaymentMut] = useMutation<any>(INITIATE_CART_PAYMENT);
   const [verifyCartPaymentMut] = useMutation<any>(VERIFY_CART_PAYMENT);
   const [recordPaymentMut] = useMutation<any>(RECORD_PAYMENT);
+  const [clearCartMut] = useMutation<any>(CLEAR_CART);
+  const [addToCartPreSyncMut] = useMutation<any>(ADD_TO_CART);
+
+  // UUID validation — backend requires valid UUID for productId
+  const isValidUUID = (id: string) =>
+    /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/.test(id);
 
   const selectedAddress = addresses.find((a) => a.id === selectedAddressId) || addresses.find((a) => a.isDefault) || addresses[0];
 
@@ -101,18 +110,59 @@ export default function CheckoutPage() {
     try {
       let key = "";
       let razorpayOrderId = "";
-      let amount = totalAmount * 100;
+      // Use frontend-computed totalAmount as the default; will be overridden by
+      // backend's authoritative amount if the backend successfully creates a
+      // Razorpay order — this keeps the Razorpay order amount and the UI amount
+      // in sync and prevents the "wrong amount" bug on reorder.
+      let paymentAmount = totalAmount;
       let currency = "INR";
       let storeName = "SDS - The Taste of Tamilnadu";
 
       try {
+        // ─── Cart Pre-Sync ──────────────────────────────────────────────────
+        // Before initiating payment, clear the stale backend cart and re-add
+        // all current localCart items that have valid UUID product IDs.
+        // This ensures the backend cart exactly reflects what the user sees,
+        // including items added via reorder from any past order (old or new).
+        try {
+          await clearCartMut();
+          for (const item of cartItems) {
+            const cleanId = item.id.replace(/-(quarter|half|full)$/, "");
+            if (isValidUUID(cleanId)) {
+              await addToCartPreSyncMut({ variables: { productId: cleanId, quantity: item.quantity } });
+            }
+          }
+        } catch (syncErr) {
+          console.warn("Cart pre-sync note:", syncErr);
+        }
+        // ───────────────────────────────────────────────────────────────────
+
         const res = await initiateCartPaymentMut();
         const initData = res?.data?.initiateCartPayment;
         if (initData && initData.key) {
           key = initData.key;
-          razorpayOrderId = initData.orderId;
           currency = initData.currency || currency;
           storeName = initData.name || storeName;
+          // ── Mismatch Check ────────────────────────────────────────────────
+          // Compare backend cart total with frontend total.
+          // If they match (within ₹1 rounding), use backend razorpayOrderId
+          // so the Razorpay order is authoritative.
+          // If they differ (e.g. slug items that couldn't sync), skip orderId
+          // so Razorpay uses our frontend amount directly — no wrong amount.
+          if (typeof initData.amount === "number" && initData.amount > 0) {
+            const backendRupees = initData.amount / 100;
+            const diff = Math.abs(backendRupees - totalAmount);
+            if (diff < 1) {
+              // ✅ Amounts match — use backend orderId and amount
+              razorpayOrderId = initData.orderId;
+              paymentAmount = backendRupees;
+            } else {
+              // ⚠️ Mismatch — skip orderId, use frontend amount
+              // (Razorpay will charge our amount, not the stale backend total)
+              console.warn(`Cart mismatch: backend ₹${backendRupees} vs frontend ₹${totalAmount}. Using frontend amount.`);
+              paymentAmount = totalAmount;
+            }
+          }
         }
       } catch (backendErr: any) {
         console.warn("Backend Razorpay initiation note:", backendErr);
@@ -125,7 +175,7 @@ export default function CheckoutPage() {
       await openRazorpayCheckout({
         key: finalKey,
         razorpayOrderId: razorpayOrderId || undefined,
-        amount: Math.round(totalAmount * 100),
+        amount: Math.round(paymentAmount * 100),
         currency: currency,
         name: storeName,
         customerName: selectedAddress?.name || user?.name || "Customer",
@@ -154,7 +204,7 @@ export default function CheckoutPage() {
               await recordPaymentMut({
                 variables: {
                   orderId: finalOrderId,
-                  amount: amount / 100,
+                  amount: paymentAmount,
                   paymentMethod: "Razorpay",
                   transactionReference: rzpRes.razorpay_payment_id,
                   status: "SUCCESS"

@@ -42,6 +42,10 @@ export interface Address {
   country?: string;
   phone: string;
   isDefault: boolean;
+  // New optional location fields
+  latitude?: number;
+  longitude?: number;
+  placeId?: string;
 }
 
 export interface UserProfile {
@@ -77,6 +81,7 @@ interface CartContextType {
   
   // Auth Integration
   isLoggedIn: boolean;
+  isAuthReady: boolean;
   user: UserProfile | null;
   login: (userData: any) => void;
   logout: () => void;
@@ -90,11 +95,14 @@ const CartContext = createContext<CartContextType | undefined>(undefined);
 export function CartProvider({ children }: { children: React.ReactNode }) {
   const [isSidebarOpen, setSidebarOpen] = useState(false);
   const [isLoginModalOpen, setLoginModalOpen] = useState(false);
+  const [isAuthReady, setIsAuthReady] = useState(false);
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const client = useApolloClient();
 
   useEffect(() => {
-    setIsLoggedIn(!!localStorage.getItem("token"));
+    const token = typeof window !== "undefined" ? localStorage.getItem("token") : null;
+    setIsLoggedIn(!!token);
+    setIsAuthReady(true);
   }, []);
 
   // Queries
@@ -456,7 +464,10 @@ const getCleanProductId = (id: string): string => {
       cityState: cityStateComputed,
       country: newAddrData.country || "India",
       phone: newAddrData.phone,
-      isDefault: newAddrData.isDefault ?? true
+      isDefault: newAddrData.isDefault ?? true,
+      latitude: newAddrData.latitude,
+      longitude: newAddrData.longitude,
+      placeId: newAddrData.placeId,
     };
 
     setLocalAddresses((prev) => {
@@ -478,7 +489,10 @@ const getCleanProductId = (id: string): string => {
             district: newAddrData.district || "",
             state: newAddrData.state || "",
             pincode: newAddrData.pincode || "",
-            isPrimary: newAddrData.isDefault || false
+            isPrimary: newAddrData.isDefault || false,
+            latitude: newAddrData.latitude,
+            longitude: newAddrData.longitude,
+            placeId: newAddrData.placeId,
           }
         } 
       });
@@ -622,6 +636,7 @@ const getCleanProductId = (id: string): string => {
         setAddressAsDefault,
         
         isLoggedIn,
+        isAuthReady,
         user,
         login,
         logout,

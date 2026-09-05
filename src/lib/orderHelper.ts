@@ -1,9 +1,73 @@
 export interface OrderItem {
+  id?: string;
   name: string;
   price: string;
+  numericPrice?: number;
   image: string;
   size: string;
   quantity: number;
+}
+
+/**
+ * Builds tracking stepper steps dynamically from a status string and the order
+ * placement date/time. This is the single source of truth for step generation —
+ * used by both saveOrderToLocalStorage (initial state) and the order detail page
+ * localStorage fallback (re-derived on every load so steps stay accurate).
+ */
+export function buildStepsFromStatus(
+  status: string,
+  dateStr: string,
+  timeStr: string
+): { title: string; time?: string; completed: boolean; active?: boolean }[] {
+  const s = (status || "").toLowerCase().replace(/_/g, " ");
+
+  const isDelivered     = s === "delivered" || s === "completed";
+  const isCancelled     = s === "cancelled" || s === "canceled";
+  const isOutForDelivery= s === "out for delivery" || s === "in transit" || s === "shipped";
+  const isPreparing     = s === "preparing food" || s === "processing" || s === "preparing";
+  const isConfirmed     = s === "confirmed";
+  // Default (just placed)
+  const isPlaced        = !isDelivered && !isCancelled && !isOutForDelivery && !isPreparing && !isConfirmed;
+
+  if (isCancelled) {
+    return [
+      { title: "Order Placed",    time: `${dateStr}, ${timeStr}`, completed: true },
+      { title: "Order Cancelled", time: "Cancelled",               completed: true, active: true }
+    ];
+  }
+
+  return [
+    {
+      title: "Order Placed",
+      time: `${dateStr}, ${timeStr}`,
+      completed: true,
+      active: isPlaced
+    },
+    {
+      title: "Kitchen Confirmed",
+      time: isPlaced ? "Awaiting acceptance" : undefined,
+      completed: isConfirmed || isPreparing || isOutForDelivery || isDelivered,
+      active: isConfirmed
+    },
+    {
+      title: "Preparing Food",
+      time: isPreparing ? "Cooking Now" : undefined,
+      completed: isPreparing || isOutForDelivery || isDelivered,
+      active: isPreparing
+    },
+    {
+      title: "Out for Local Delivery",
+      time: isOutForDelivery ? "Rider on the way" : undefined,
+      completed: isOutForDelivery || isDelivered,
+      active: isOutForDelivery
+    },
+    {
+      title: "Delivered",
+      time: isDelivered ? `${dateStr}, ${timeStr}` : undefined,
+      completed: isDelivered,
+      active: isDelivered
+    }
+  ];
 }
 
 export interface OrderDetails {
@@ -80,7 +144,7 @@ export function saveOrderToLocalStorage({
     id: orderId,
     date: dateStr,
     time: timeStr,
-    status: "In Transit",
+    status: "Order Placed",
     subtotal: `₹${subtotal.toFixed(2)}`,
     shipping: `₹${shippingCost.toFixed(2)}`,
     total: `₹${totalAmount.toFixed(2)}`,
@@ -94,16 +158,14 @@ export function saveOrderToLocalStorage({
       type: "Paid",
       cardNo: paymentMethod || "Razorpay Online Payment"
     },
-    steps: [
-      { title: "Order Placed", time: `${dateStr}, ${timeStr}`, completed: true },
-      { title: "Payment Confirmed", time: `${dateStr}, ${timeStr}`, completed: true },
-      { title: "Processed & Packed", time: `${dateStr}, ${timeStr}`, completed: true },
-      { title: "In Transit", time: `${dateStr}, ${timeStr}`, completed: true, active: true },
-      { title: "Delivered", completed: false }
-    ],
+    // Only store the real initial step — steps are rebuilt dynamically from status
+    // via buildStepsFromStatus() on every load, so they always reflect the latest state.
+    steps: buildStepsFromStatus("Order Placed", dateStr, timeStr),
     items: items.map((i: any) => ({
+      id: i.id || (i.name ? i.name.toLowerCase().replace(/[^a-z0-9]/g, "-") : undefined),
       name: i.name || i.title || "Product",
       price: i.price ? (typeof i.price === "number" ? `₹${i.price}` : i.price) : "₹180.00",
+      numericPrice: typeof i.numericPrice === "number" ? i.numericPrice : (typeof i.price === "number" ? i.price : (parseFloat(String(i.price).replace(/[^\d.]/g, "")) || 180)),
       image: i.image || (typeof i.thumbnail === "string" ? i.thumbnail : i.thumbnail?.mediaUrl) || "/images/placeholder.png",
       size: i.size || "Standard",
       quantity: i.quantity || 1
@@ -209,7 +271,14 @@ export function calculateOrderETA(createdAtInput?: string | Date, statusInput?: 
 }
 
 export function mapApiOrderToDetails(apiOrder: any): OrderDetails {
-  const createdAt = apiOrder.createdAt ? new Date(apiOrder.createdAt) : new Date();
+  // Backend sends timestamps in UTC but WITHOUT 'Z' suffix.
+  // Appending 'Z' forces JavaScript to parse as UTC so toLocaleTimeString()
+  // correctly converts to the user's local timezone (e.g. IST = UTC+5:30).
+  const parseUTC = (ts: string | undefined) => {
+    if (!ts) return new Date();
+    return new Date(ts.endsWith("Z") || ts.includes("+") ? ts : ts + "Z");
+  };
+  const createdAt = parseUTC(apiOrder.createdAt);
   const dateStr = createdAt.toLocaleDateString("en-US", { month: "short", day: "2-digit", year: "numeric" });
   const timeStr = createdAt.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" });
 
@@ -311,8 +380,11 @@ export function mapApiOrderToDetails(apiOrder: any): OrderDetails {
   const paymentMethodName = apiOrder.payments?.[0]?.paymentMethod || "Razorpay Online Payment";
 
   const items = Array.isArray(apiOrder.items) ? apiOrder.items.map((i: any) => ({
+    id: i.product?.id || (i.product?.title ? i.product.title.toLowerCase().replace(/[^a-z0-9]/g, "-") : undefined),
     name: i.product?.title || "Food Item",
-    price: `₹${((i.unitPrice || 0) * (i.quantity || 1)).toFixed(2)}`,
+    // Store as per-unit price string (not line total) so it stays consistent with numericPrice
+    price: `₹${(i.unitPrice || 0).toFixed(2)}`,
+    numericPrice: i.unitPrice || 180,
     image: i.product?.thumbnail?.mediaUrl || (typeof i.product?.thumbnail === "string" ? i.product.thumbnail : "/images/placeholder.png"),
     size: "Standard",
     quantity: i.quantity || 1

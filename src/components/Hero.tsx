@@ -48,9 +48,6 @@ export default function Hero({ searchQuery = "", onSearchChange, onSelectCategor
   const handleSearchInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const val = e.target.value;
     onSearchChange?.(val);
-    if (val.trim().length > 0) {
-      scrollToGrid();
-    }
   };
 
   const handleClearSearch = () => {

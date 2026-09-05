@@ -107,13 +107,6 @@ export default function PaymentMethodsPage() {
               <button type="submit" className={styles.saveUpiBtn}>
                 Save UPI ID
               </button>
-              <button
-                type="button"
-                className={styles.cancelBtn}
-                onClick={() => setShowAddUpi(false)}
-              >
-                Cancel
-              </button>
             </div>
           </form>
         )}

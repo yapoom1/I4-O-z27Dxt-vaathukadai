@@ -11,15 +11,16 @@ import styles from "@/app/profile/page.module.css";
 
 export default function LoginPage() {
   const router = useRouter();
-  const { isLoggedIn, setLoginModalOpen } = useCart();
+  const { isLoggedIn, isAuthReady, setLoginModalOpen } = useCart();
 
   useEffect(() => {
+    if (!isAuthReady) return;
     if (isLoggedIn) {
       router.push("/cart");
     } else {
       setLoginModalOpen(true);
     }
-  }, [isLoggedIn, router, setLoginModalOpen]);
+  }, [isLoggedIn, isAuthReady, router, setLoginModalOpen]);
 
   return (
     <MobileContainer>

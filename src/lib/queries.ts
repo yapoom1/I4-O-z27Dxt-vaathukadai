@@ -307,6 +307,9 @@ export const CREATE_USER_ADDRESS = gql`
       state
       pincode
       isPrimary
+      latitude
+      longitude
+      placeId
     }
   }
 `;
@@ -323,6 +326,9 @@ export const UPDATE_USER_ADDRESS = gql`
       state
       pincode
       isPrimary
+      latitude
+      longitude
+      placeId
     }
   }
 `;
@@ -345,6 +351,13 @@ export const CHECKOUT_CART = gql`
   }
 `;
 
+export const CLEAR_CART = gql`
+  mutation ClearCart {
+    clearCart
+  }
+`;
+
+
 export const INITIATE_CART_PAYMENT = gql`
   mutation InitiateCartPayment {
     initiateCartPayment {
@@ -357,6 +370,7 @@ export const INITIATE_CART_PAYMENT = gql`
     }
   }
 `;
+
 
 export const INITIATE_ONLINE_PAYMENT = gql`
   mutation InitiateOnlinePayment($orderId: UUID!) {
@@ -416,6 +430,7 @@ export const GET_MY_ORDERS = gql`
         id
         quantity
         unitPrice
+        subtotal
         product {
           id
           title
@@ -451,6 +466,7 @@ export const GET_ORDER_BY_ID = gql`
         id
         quantity
         unitPrice
+        subtotal
         product {
           id
           title
