@@ -3,7 +3,7 @@
 import React, { useState } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { Plus, Minus, X, ChevronLeft, ShoppingBag } from "lucide-react";
+import { Plus, Minus, X, ChevronLeft, ShoppingBag, MapPin } from "lucide-react";
 import MobileContainer from "@/components/MobileContainer";
 import BottomNav from "@/components/BottomNav";
 import { useCart } from "@/context/CartContext";
@@ -21,6 +21,7 @@ export default function MobileCartPage() {
     appliedCoupon,
     discountAmount,
     addresses,
+    selectedAddress,
     isLoggedIn,
     setLoginModalOpen,
   } = useCart();
@@ -112,6 +113,90 @@ export default function MobileCartPage() {
               ))}
             </div>
 
+            {/* Delivery Address Card in Cart */}
+            <div
+              style={{
+                marginTop: "16px",
+                backgroundColor: "#fff",
+                borderRadius: "16px",
+                padding: "14px 16px",
+                boxShadow: "0 2px 8px rgba(0,0,0,0.04)",
+                border: "1px solid #f1f5f9",
+              }}
+            >
+              <div
+                style={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  marginBottom: selectedAddress ? "8px" : "0",
+                }}
+              >
+                <div style={{ display: "flex", alignItems: "center", gap: "8px", fontWeight: 700, fontSize: "14px", color: "#1e293b" }}>
+                  <MapPin size={18} color="#E86024" />
+                  <span>Delivery Address</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!isLoggedIn) {
+                      setLoginModalOpen(true);
+                    } else {
+                      setIsAddAddressOpen(true);
+                    }
+                  }}
+                  style={{
+                    background: "none",
+                    border: "none",
+                    color: "#E86024",
+                    fontSize: "13px",
+                    fontWeight: 700,
+                    cursor: "pointer",
+                    padding: 0,
+                  }}
+                >
+                  {selectedAddress ? "Change" : "+ Add Address"}
+                </button>
+              </div>
+
+              {selectedAddress ? (
+                <div>
+                  <div style={{ fontSize: "13px", fontWeight: 700, color: "#334155" }}>
+                    {selectedAddress.name} {selectedAddress.phone ? `(${selectedAddress.phone})` : ""}
+                  </div>
+                  <div style={{ fontSize: "12px", color: "#64748b", marginTop: "2px", lineHeight: "1.4" }}>
+                    {[selectedAddress.street, selectedAddress.addressLine2, selectedAddress.cityState].filter(Boolean).join(", ")}
+                  </div>
+                </div>
+              ) : (
+                <div
+                  onClick={() => {
+                    if (!isLoggedIn) {
+                      setLoginModalOpen(true);
+                    } else {
+                      setIsAddAddressOpen(true);
+                    }
+                  }}
+                  style={{
+                    marginTop: "8px",
+                    cursor: "pointer",
+                    padding: "10px 12px",
+                    backgroundColor: "#fff7ed",
+                    borderRadius: "10px",
+                    border: "1px dashed #fed7aa",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                  }}
+                >
+                  <span style={{ fontSize: "12px", color: "#c2410c", fontWeight: 600 }}>
+                    📍 Tap to set your delivery location
+                  </span>
+                  <span style={{ fontSize: "12px", color: "#E86024", fontWeight: 700 }}>Choose on Map →</span>
+                </div>
+              )}
+            </div>
+
             {/* Price Breakdowns */}
             <div className={styles.pricingSummary} style={{ marginTop: "16px" }}>
               <div className={styles.summaryRow}>
@@ -165,7 +250,9 @@ export default function MobileCartPage() {
       <AddAddressModal
         isOpen={isAddAddressOpen}
         onClose={() => setIsAddAddressOpen(false)}
-        onSuccess={() => router.push("/checkout")}
+        onSuccess={() => {
+          setIsAddAddressOpen(false);
+        }}
       />
 
       <BottomNav />

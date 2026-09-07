@@ -307,9 +307,9 @@ export const CREATE_USER_ADDRESS = gql`
       state
       pincode
       isPrimary
-      latitude
-      longitude
-      placeId
+      latLong
+      landmark
+      thirdPartyAppAddress
     }
   }
 `;
@@ -326,9 +326,9 @@ export const UPDATE_USER_ADDRESS = gql`
       state
       pincode
       isPrimary
-      latitude
-      longitude
-      placeId
+      latLong
+      landmark
+      thirdPartyAppAddress
     }
   }
 `;
@@ -353,7 +353,9 @@ export const CHECKOUT_CART = gql`
 
 export const CLEAR_CART = gql`
   mutation ClearCart {
-    clearCart
+    clearCart {
+      id
+    }
   }
 `;
 

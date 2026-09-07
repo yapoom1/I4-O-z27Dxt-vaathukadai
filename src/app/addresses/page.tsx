@@ -6,6 +6,7 @@ import MobileContainer from "@/components/MobileContainer";
 import BottomNav from "@/components/BottomNav";
 import { useCart, Address } from "@/context/CartContext";
 import { ChevronLeft, Plus, MapPin, Trash2, Pencil } from "lucide-react";
+import MapLocationPicker, { SelectedLocationData } from "@/components/MapLocationPicker";
 import styles from "./page.module.css";
 
 export default function ShippingAddressesPage() {
@@ -19,7 +20,10 @@ export default function ShippingAddressesPage() {
     isLoggedIn,
     setLoginModalOpen,
   } = useCart();
-  
+
+  const [isMapOpen, setIsMapOpen] = useState(false);
+  const [selectedCoords, setSelectedCoords] = useState<{ lat: number; lng: number; placeId?: string } | null>(null);
+
   const [showAddForm, setShowAddForm] = useState(false);
   const [editingAddressId, setEditingAddressId] = useState<string | null>(null);
   const [name, setName] = useState("");
@@ -31,6 +35,31 @@ export default function ShippingAddressesPage() {
   const [country, setCountry] = useState("India");
   const [phone, setPhone] = useState("");
   const [isDefaultForm, setIsDefaultForm] = useState(false);
+
+  const handleOpenAddNew = () => {
+    if (!isLoggedIn) {
+      setLoginModalOpen(true);
+      return;
+    }
+    setEditingAddressId(null);
+    resetForm();
+    setIsMapOpen(true);
+  };
+
+  const handleMapSelect = (data: SelectedLocationData) => {
+    setSelectedCoords({ lat: data.latitude, lng: data.longitude, placeId: data.placeId });
+    setStreet(data.street || data.address.split(",")[0].trim());
+    setDistrict(data.city || data.district || "Namakkal");
+    setState(data.state || "Tamil Nadu");
+    if (data.pincode) {
+      setPincode(data.pincode.replace(/\D/g, "").slice(0, 6));
+    } else {
+      const match = data.address.match(/\b\d{6}\b/);
+      setPincode(match ? match[0] : "637001");
+    }
+    setIsMapOpen(false);
+    setShowAddForm(true);
+  };
 
   const startEditing = (addr: Address) => {
     if (!isLoggedIn) {
@@ -47,6 +76,11 @@ export default function ShippingAddressesPage() {
     setCountry(addr.country || "India");
     setPhone(addr.phone || "");
     setIsDefaultForm(addr.isDefault || false);
+    if (addr.latitude && addr.longitude) {
+      setSelectedCoords({ lat: addr.latitude, lng: addr.longitude, placeId: addr.placeId });
+    } else {
+      setSelectedCoords(null);
+    }
     setShowAddForm(true);
   };
 
@@ -62,6 +96,7 @@ export default function ShippingAddressesPage() {
     setPhone("");
     setIsDefaultForm(false);
     setShowAddForm(false);
+    setSelectedCoords(null);
   };
 
   const handleAddOrUpdateAddress = (e: React.FormEvent) => {
@@ -97,7 +132,7 @@ export default function ShippingAddressesPage() {
 
     const cleanPin = pincode.replace(/\D/g, "");
     if (cleanPin.length !== 6 || !cleanPin.startsWith("637")) {
-      alert("Delivery is not available for this location");
+      alert("Delivery is not available for this location. We currently deliver to Namakkal pincodes starting with 637.");
       return;
     }
 
@@ -115,6 +150,9 @@ export default function ShippingAddressesPage() {
         country: country.trim(),
         phone: phone.trim(),
         isDefault: isDefaultForm,
+        latitude: selectedCoords?.lat,
+        longitude: selectedCoords?.lng,
+        placeId: selectedCoords?.placeId,
       });
     } else {
       addAddress({
@@ -128,6 +166,9 @@ export default function ShippingAddressesPage() {
         country: country.trim(),
         phone: phone.trim(),
         isDefault: isDefaultForm,
+        latitude: selectedCoords?.lat,
+        longitude: selectedCoords?.lng,
+        placeId: selectedCoords?.placeId,
       });
     }
 
@@ -147,19 +188,7 @@ export default function ShippingAddressesPage() {
         </button>
         <h2 className={styles.title}>Shipping Addresses</h2>
         <button
-          onClick={() => {
-            if (!isLoggedIn) {
-              setLoginModalOpen(true);
-              return;
-            }
-            if (showAddForm) {
-              resetForm();
-            } else {
-              setEditingAddressId(null);
-              resetForm();
-              setShowAddForm(true);
-            }
-          }}
+          onClick={handleOpenAddNew}
           className={`${styles.iconButton} ${showAddForm ? styles.iconButtonActive : ""}`}
           aria-label="Add new address"
         >
@@ -172,7 +201,30 @@ export default function ShippingAddressesPage() {
           
           {/* List of saved addresses */}
           <div className={styles.listCol}>
-            <h3 className={styles.sectionTitle}>Saved Addresses</h3>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "16px" }}>
+              <h3 className={styles.sectionTitle} style={{ margin: 0 }}>Saved Addresses</h3>
+              <button
+                type="button"
+                onClick={handleOpenAddNew}
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: "6px",
+                  background: "#f95721",
+                  color: "#ffffff",
+                  border: "none",
+                  borderRadius: "10px",
+                  padding: "8px 14px",
+                  fontSize: "13px",
+                  fontWeight: 700,
+                  cursor: "pointer",
+                  boxShadow: "0 2px 8px rgba(249, 87, 33, 0.25)",
+                }}
+              >
+                <Plus size={16} /> Add New Address
+              </button>
+            </div>
+
             <div className={styles.addressesList}>
               {addresses.map((addr) => (
                 <div
@@ -247,6 +299,33 @@ export default function ShippingAddressesPage() {
             <div className={styles.dragHandle} />
             <div className={styles.formCard}>
               <h3 className={styles.formTitle}>{editingAddressId ? "Edit Address" : "Add New Address"}</h3>
+              
+              {/* Pick / Change on Map button */}
+              <button
+                type="button"
+                onClick={() => setIsMapOpen(true)}
+                style={{
+                  width: "100%",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  gap: "8px",
+                  padding: "11px 14px",
+                  backgroundColor: "#fff7ed",
+                  border: "1.5px dashed #f97316",
+                  borderRadius: "12px",
+                  color: "#ea580c",
+                  fontSize: "13px",
+                  fontWeight: 700,
+                  cursor: "pointer",
+                  marginBottom: "14px",
+                  transition: "all 0.15s ease",
+                }}
+              >
+                <MapPin size={16} color="#f95721" />
+                <span>{street ? "Change Location on Map" : "Select Location on Map"}</span>
+              </button>
+
               <form onSubmit={handleAddOrUpdateAddress} className={styles.addressForm}>
                 
                 <div className={styles.inputGroup}>
@@ -289,7 +368,7 @@ export default function ShippingAddressesPage() {
                   <label className={styles.inputLabel}>Area / Landmark (Optional)</label>
                   <input
                     type="text"
-                    placeholder="e.g. Near Bus Stand"
+                    placeholder="e.g. Near Namakkal Fort"
                     value={addressLine2}
                     onChange={(e) => setAddressLine2(e.target.value)}
                     className={styles.textInput}
@@ -361,7 +440,7 @@ export default function ShippingAddressesPage() {
                 </div>
 
                 <div style={{ display: "flex", gap: "8px" }}>
-                  <button type="submit" className={styles.saveBtn} style={{ flex: 1 }}>
+                  <button type="submit" className={styles.saveBtn} style={{ flex: 1, backgroundColor: "#f95721" }}>
                     {editingAddressId ? "Update Address" : "Save Address"}
                   </button>
                   {editingAddressId && (
@@ -381,6 +460,22 @@ export default function ShippingAddressesPage() {
 
         </div>
       </main>
+
+      {/* Map Location Picker Modal */}
+      {isMapOpen && (
+        <MapLocationPicker
+          isOpen={isMapOpen}
+          onClose={() => setIsMapOpen(false)}
+          title={editingAddressId ? "Reposition on Map" : "Add New Address"}
+          buttonText="Use This Address"
+          initialPosition={
+            selectedCoords
+              ? { lat: selectedCoords.lat, lng: selectedCoords.lng }
+              : undefined
+          }
+          onSelect={handleMapSelect}
+        />
+      )}
 
       <BottomNav />
     </MobileContainer>

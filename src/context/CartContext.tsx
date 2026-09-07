@@ -73,6 +73,7 @@ interface CartContextType {
   removeCoupon: () => void;
   addresses: Address[];
   selectedAddressId: string | null;
+  selectedAddress: Address | null;
   selectAddress: (id: string) => void;
   addAddress: (address: Omit<Address, "id" | "isDefault"> & { isDefault?: boolean }) => void;
   updateAddress: (id: string, address: Omit<Address, "id">) => void;
@@ -83,11 +84,13 @@ interface CartContextType {
   isLoggedIn: boolean;
   isAuthReady: boolean;
   user: UserProfile | null;
+  userProfile: UserProfile | null;
   login: (userData: any) => void;
   logout: () => void;
   updateUserProfile: (profile: Partial<UserProfile>) => Promise<boolean>;
   isLoginModalOpen: boolean;
   setLoginModalOpen: (open: boolean) => void;
+  isInitialized: boolean;
 }
 
 const CartContext = createContext<CartContextType | undefined>(undefined);
@@ -331,6 +334,8 @@ const getCleanProductId = (id: string): string => {
     }
   }, [addresses, selectedAddressId]);
 
+  const selectedAddress = addresses.find(a => a.id === selectedAddressId) || (addresses.length > 0 ? addresses[0] : null);
+
   const login = (userData: any) => {
     setIsLoggedIn(true);
   };
@@ -479,6 +484,7 @@ const getCleanProductId = (id: string): string => {
     setSelectedAddressId(newAddrObj.id);
 
     try {
+      const latLong = newAddrData.latitude && newAddrData.longitude ? `${newAddrData.latitude},${newAddrData.longitude}` : undefined;
       await createAddressMut({ 
         variables: { 
           input: {
@@ -490,9 +496,8 @@ const getCleanProductId = (id: string): string => {
             state: newAddrData.state || "",
             pincode: newAddrData.pincode || "",
             isPrimary: newAddrData.isDefault || false,
-            latitude: newAddrData.latitude,
-            longitude: newAddrData.longitude,
-            placeId: newAddrData.placeId,
+            ...(latLong ? { latLong } : {}),
+            ...(newAddrData.addressLine2 ? { landmark: newAddrData.addressLine2 } : {})
           }
         } 
       });
@@ -526,6 +531,7 @@ const getCleanProductId = (id: string): string => {
 
     if (!id.startsWith("ADDR-")) {
       try {
+        const latLong = updatedAddrData.latitude && updatedAddrData.longitude ? `${updatedAddrData.latitude},${updatedAddrData.longitude}` : undefined;
         await updateAddressMut({
           variables: {
             id,
@@ -537,7 +543,9 @@ const getCleanProductId = (id: string): string => {
               district: updatedAddrData.district || "",
               state: updatedAddrData.state || "",
               pincode: updatedAddrData.pincode || "",
-              isPrimary: updatedAddrData.isDefault || false
+              isPrimary: updatedAddrData.isDefault || false,
+              ...(latLong ? { latLong } : {}),
+              ...(updatedAddrData.addressLine2 ? { landmark: updatedAddrData.addressLine2 } : {})
             }
           }
         });
@@ -604,9 +612,9 @@ const getCleanProductId = (id: string): string => {
   const appliedCoupons = cartData?.myCart?.appliedCoupons;
   const appliedCoupon = appliedCoupons?.length ? appliedCoupons[0].code : null;
 
-  // Dynamically fetch deliveryFee from backend GraphQL myCart (fallback to 99)
+  // Dynamically fetch deliveryFee from backend GraphQL myCart (fallback to 1)
   const backendDeliveryFee = cartData?.myCart?.billSummary?.deliveryFee ?? cartData?.myCart?.deliveryFee ?? null;
-  const deliveryFee = (backendDeliveryFee != null && Number(backendDeliveryFee) > 0) ? Number(backendDeliveryFee) : 99;
+  const deliveryFee = (backendDeliveryFee != null && Number(backendDeliveryFee) > 0) ? Number(backendDeliveryFee) : 1;
   const shippingCost = cartItems.length > 0 ? (appliedCoupon === "FREESHIP" ? 0 : deliveryFee) : 0;
 
   return (
@@ -629,6 +637,7 @@ const getCleanProductId = (id: string): string => {
         removeCoupon,
         addresses,
         selectedAddressId,
+        selectedAddress,
         selectAddress,
         addAddress,
         updateAddress,
@@ -638,11 +647,13 @@ const getCleanProductId = (id: string): string => {
         isLoggedIn,
         isAuthReady,
         user,
+        userProfile: user,
         login,
         logout,
         updateUserProfile,
         isLoginModalOpen,
         setLoginModalOpen,
+        isInitialized,
       }}
     >
       {children}

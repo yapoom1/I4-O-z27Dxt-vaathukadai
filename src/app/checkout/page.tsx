@@ -31,6 +31,7 @@ export default function CheckoutPage() {
     isLoggedIn,
     isAuthReady,
     setLoginModalOpen,
+    isInitialized,
   } = useCart();
 
   // Guard: Redirect unauthenticated guest users to login only after auth state is ready
@@ -99,8 +100,10 @@ export default function CheckoutPage() {
     if (selectedAddress?.pincode) {
       const cleanPin = selectedAddress.pincode.replace(/\D/g, "");
       if (cleanPin.length === 6 && !cleanPin.startsWith("637")) {
-        alert("Delivery is not available for this location. We currently deliver to pincodes starting with 637.");
-        return;
+        const proceed = window.confirm(
+          "Note: Santhiya Vaathu Kadai delivers primarily in Namakkal (pincodes starting with 637). Would you like to proceed with this test address?"
+        );
+        if (!proceed) return;
       }
     }
 
@@ -245,6 +248,25 @@ export default function CheckoutPage() {
       setIsProcessing(false);
     }
   };
+
+  if (!isInitialized) {
+    return (
+      <MobileContainer>
+        <header className={styles.header}>
+          <button onClick={() => router.push("/cart")} className={styles.iconButton}>
+            <ChevronLeft size={22} />
+          </button>
+          <h2 className={styles.title}>Checkout</h2>
+          <div style={{ width: 36 }} />
+        </header>
+        <main className={styles.mainContent} style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", minHeight: "60vh" }}>
+          <Loader2 size={32} style={{ animation: "spin 1s linear infinite", color: "#E86024" }} />
+          <p style={{ marginTop: 12, fontSize: "14px", color: "var(--text-secondary)" }}>Loading checkout...</p>
+        </main>
+        <BottomNav />
+      </MobileContainer>
+    );
+  }
 
   if (cartItems.length === 0) {
     return (

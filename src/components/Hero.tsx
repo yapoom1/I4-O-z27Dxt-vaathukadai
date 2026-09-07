@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import Image from "next/image";
 import { MapPin, Search, ArrowRight, X } from "lucide-react";
+import MapLocationPicker from "./MapLocationPicker";
 import styles from "./Hero.module.css";
 
 interface HeroProps {
@@ -14,17 +15,8 @@ interface HeroProps {
 export default function Hero({ searchQuery = "", onSearchChange, onSelectCategory }: HeroProps) {
   const [isLocationModalOpen, setIsLocationModalOpen] = useState(false);
   const [pincode, setPincode] = useState("637001");
+  const [deliveryArea, setDeliveryArea] = useState("Namakkal");
   const [pincodeMessage, setPincodeMessage] = useState("");
-
-  // Namakkal Service Areas
-  const namakkalAreas = [
-    { name: "Namakkal Town", pin: "637001" },
-    { name: "Rasipuram", pin: "637408" },
-    { name: "Tiruchengode", pin: "637211" },
-    { name: "Paramathi Velur", pin: "637207" },
-    { name: "Mohanur", pin: "637015" },
-    { name: "Sendamangalam", pin: "637409" }
-  ];
 
   // Load saved delivery preference
   React.useEffect(() => {
@@ -32,6 +24,10 @@ export default function Hero({ searchQuery = "", onSearchChange, onSelectCategor
       const savedPin = localStorage.getItem("delivery_pincode");
       if (savedPin) {
         setPincode(savedPin);
+      }
+      const savedArea = localStorage.getItem("delivery_area");
+      if (savedArea) {
+        setDeliveryArea(savedArea);
       }
     }
   }, []);
@@ -130,10 +126,10 @@ export default function Hero({ searchQuery = "", onSearchChange, onSelectCategor
           className={styles.locationBox} 
           onClick={() => setIsLocationModalOpen(true)}
           style={{ cursor: "pointer" }}
-          title="Change Delivery Location & Timing"
+          title="Change Delivery Location on Map"
         >
           <MapPin size={18} className={styles.locationIcon} />
-          <span>Deliver to Namakkal ({pincode || "637001"}) 📍</span>
+          <span>Deliver to {deliveryArea} ({pincode || "637001"}) 📍</span>
         </div>
         <div className={styles.searchBox}>
           <Search size={18} className={styles.searchIcon} />
@@ -202,84 +198,44 @@ export default function Hero({ searchQuery = "", onSearchChange, onSelectCategor
         </div>
       </div>
 
-      {/* Pincode & Delivery Slot Serviceability Modal */}
+      {/* Map Location Picker Modal (Homepage 'Deliver to') */}
       {isLocationModalOpen && (
-        <div style={{ position: "fixed", inset: 0, zIndex: 1000, display: "flex", alignItems: "center", justifyContent: "center", backgroundColor: "rgba(0,0,0,0.6)", padding: "16px", backdropFilter: "blur(4px)" }}>
-          <div style={{ backgroundColor: "var(--card-bg)", width: "100%", maxWidth: "440px", borderRadius: "20px", padding: "24px", border: "1px solid var(--input-bg)", boxShadow: "0 20px 40px rgba(0,0,0,0.3)" }}>
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "8px" }}>
-              <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                <MapPin size={20} color="var(--accent-orange)" />
-                <h3 style={{ fontSize: "16px", fontWeight: 800, color: "var(--text-primary)", margin: 0 }}>Delivery Location (Namakkal)</h3>
-              </div>
-              <button type="button" onClick={() => setIsLocationModalOpen(false)} style={{ border: "none", background: "none", cursor: "pointer", fontSize: "18px", color: "var(--text-secondary)" }}>✕</button>
-            </div>
+        <MapLocationPicker
+          isOpen={isLocationModalOpen}
+          onClose={() => setIsLocationModalOpen(false)}
+          title="Select Delivery Location"
+          buttonText="Use This Address"
+          onSelect={(data) => {
+            const rawPin = data.pincode || "";
+            const cleanPin = rawPin.replace(/\D/g, "").slice(0, 6);
+            const area = data.city || data.district || "Namakkal";
 
-            <p style={{ fontSize: "12px", color: "var(--text-secondary)", margin: "0 0 16px 0", lineHeight: 1.4 }}>
-              📍 SDS delivers authentic traditional foods exclusively within <strong>Namakkal District (637xxx)</strong>.
-            </p>
-
-            {/* Quick Area Selector Chips */}
-            <div style={{ marginBottom: "16px" }}>
-              <span style={{ fontSize: "11px", fontWeight: 700, color: "var(--text-secondary)", textTransform: "uppercase", letterSpacing: "0.5px", display: "block", marginBottom: "8px" }}>
-                Select Namakkal Area:
-              </span>
-              <div style={{ display: "flex", flexWrap: "wrap", gap: "6px" }}>
-                {namakkalAreas.map((area) => (
-                  <button
-                    key={area.pin}
-                    type="button"
-                    onClick={() => handleSelectArea(area.pin)}
-                    style={{
-                      padding: "6px 12px",
-                      borderRadius: "16px",
-                      fontSize: "12px",
-                      fontWeight: 700,
-                      cursor: "pointer",
-                      border: pincode === area.pin ? "1.5px solid var(--accent)" : "1px solid var(--input-bg)",
-                      backgroundColor: pincode === area.pin ? "rgba(10,66,52,0.08)" : "var(--input-bg)",
-                      color: pincode === area.pin ? "var(--accent)" : "var(--text-primary)",
-                      transition: "all 0.15s ease"
-                    }}
-                  >
-                    {area.name} ({area.pin})
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Pincode Form */}
-            <form onSubmit={handleCheckPincode} style={{ display: "flex", gap: "8px", marginBottom: "8px" }}>
-              <input
-                type="text"
-                placeholder="Enter Namakkal Pincode (637xxx)"
-                value={pincode}
-                onChange={(e) => setPincode(e.target.value.replace(/\D/g, "").slice(0, 6))}
-                maxLength={6}
-                style={{ flex: 1, padding: "10px 14px", borderRadius: "12px", border: "1px solid var(--input-bg)", backgroundColor: "var(--input-bg)", fontSize: "14px", fontWeight: 700, outline: "none", color: "var(--text-primary)" }}
-              />
-              <button
-                type="submit"
-                style={{ padding: "10px 16px", borderRadius: "12px", backgroundColor: "var(--accent)", color: "#fff", border: "none", fontWeight: 750, fontSize: "13px", cursor: "pointer" }}
-              >
-                Verify
-              </button>
-            </form>
-
-            {pincodeMessage && (
-              <div style={{ fontSize: "12px", fontWeight: 700, color: pincodeMessage.startsWith("✓") ? "#16a34a" : "#dc2626", marginBottom: "16px", lineHeight: 1.4 }}>
-                {pincodeMessage}
-              </div>
-            )}
-
-            <button
-              type="button"
-              onClick={handleSavePreference}
-              style={{ width: "100%", padding: "12px", borderRadius: "12px", backgroundColor: "#E86024", color: "#fff", border: "none", fontWeight: 800, fontSize: "14px", cursor: "pointer", marginTop: "4px" }}
-            >
-              Save Delivery Location
-            </button>
-          </div>
-        </div>
+            if (cleanPin.length === 6 && cleanPin.startsWith("637")) {
+              setPincode(cleanPin);
+              setDeliveryArea(area);
+              if (typeof window !== "undefined") {
+                localStorage.setItem("delivery_pincode", cleanPin);
+                localStorage.setItem("delivery_area", area);
+                localStorage.setItem("delivery_full_address", data.address);
+              }
+              setIsLocationModalOpen(false);
+            } else if (cleanPin.length === 6 && !cleanPin.startsWith("637")) {
+              alert(
+                `Delivery is currently only available for Namakkal District (pincodes starting with 637). Selected location (${cleanPin}) is outside our delivery zone.`
+              );
+            } else {
+              // Default to Namakkal 637001
+              setPincode("637001");
+              setDeliveryArea(area);
+              if (typeof window !== "undefined") {
+                localStorage.setItem("delivery_pincode", "637001");
+                localStorage.setItem("delivery_area", area);
+                localStorage.setItem("delivery_full_address", data.address);
+              }
+              setIsLocationModalOpen(false);
+            }
+          }}
+        />
       )}
     </div>
   );
